@@ -377,8 +377,11 @@ function printValue(value: unknown): string {
     const escapedText = value
       .replaceAll('\\', '\\\\')
       .replaceAll('\'', '\\\'')
-      // eslint-disable-next-line no-control-regex
-      .replace(/[\x00-\x1F\x7F]/g, character => `\\u${character.charCodeAt(0).toString(16).padStart(4, '0')}`)
+      .replace(
+        // eslint-disable-next-line no-control-regex
+        /[\x00-\x1F\x7F]/g,
+        character => `\\u${character.charCodeAt(0).toString(16).padStart(4, '0')}`,
+      )
     return `'${escapedText}'`
   }
   if (typeof value === 'number' || typeof value === 'boolean')

@@ -1,0 +1,12 @@
+{
+  "$schema": "./node_modules/oxfmt/configuration_schema.json",
+  "semi": false,
+  "singleQuote": true,
+  "sortPackageJson": false,
+  "ignorePatterns": [
+    // Written by `pnpm run generate`, which CI checks byte for byte
+    "/src/generated/",
+    // Vendored from EasyRPG/liblcf
+    "/vendor/"
+  ]
+}

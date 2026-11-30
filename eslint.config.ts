@@ -3,7 +3,11 @@ import type { FlatConfigComposer } from 'eslint-flat-config-utils'
 import antfu from '@antfu/eslint-config'
 
 const config: FlatConfigComposer<TypedFlatConfigItem, ConfigNames> = antfu({
+  stylistic: false,
   rules: {
+    // Ignore rules clashing with Oxfmt
+    'unicorn/number-literal-case': 'off',
+
     'jsdoc/multiline-blocks': [
       'error',
       {
@@ -11,12 +15,6 @@ const config: FlatConfigComposer<TypedFlatConfigItem, ConfigNames> = antfu({
         minimumLengthForMultiline: 100,
       },
     ],
-  },
-}, {
-  // The generator writes one table row per line, and CI checks its output byte for byte.
-  files: ['src/generated/**'],
-  rules: {
-    'antfu/reasonable-newline': 'off',
   },
 })
 

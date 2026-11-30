@@ -74,6 +74,7 @@ Engine and encoding are detected per game – from `RPG_RT.ldb`, the `Encoding` 
 
 `convert` writes a self-describing envelope – format, engine, and encoding travel with the data, so converting back needs no flags:
 
+<!-- oxfmt-ignore -->
 ```jsonc
 // Map0001.lmu.json
 {
@@ -95,6 +96,7 @@ Edit anything – event commands, terrain, database records – and convert back
 
 `extract` walks the whole game directory and pulls every text unit into one dump. Multi-line messages are one unit, choices keep their option lines together, and control codes like `\c[3]` stay verbatim:
 
+<!-- oxfmt-ignore -->
 ```jsonc
 // strings.json
 {
