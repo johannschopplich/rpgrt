@@ -23,7 +23,9 @@ function catalog(fileName: string, ...entries: ParsedPoEntry[]): ParsedCatalog {
   return { fileName, entries }
 }
 
-function unit(overrides: Partial<CollectedUnit> & Pick<CollectedUnit, 'address' | 'source'>): Omit<CollectedUnit, 'applyTranslation'> {
+function unit(
+  overrides: Partial<CollectedUnit> & Pick<CollectedUnit, 'address' | 'source'>,
+): Omit<CollectedUnit, 'applyTranslation'> {
   return {
     info: [],
     fileName: 'RPG_RT.ldb',
@@ -37,17 +39,23 @@ describe('resolvePoDumps', () => {
   it('fans a merged entry out to every #: address it carries', () => {
     const resolution = resolvePoDumps(
       [
-        catalog('RPG_RT.ldb.po', entry({
-          source: 'Alex',
-          translation: 'Kate',
-          addresses: ['ldb/actors/1/name', 'ldb/actors/2/name'],
-        })),
+        catalog(
+          'RPG_RT.ldb.po',
+          entry({
+            source: 'Alex',
+            translation: 'Kate',
+            addresses: ['ldb/actors/1/name', 'ldb/actors/2/name'],
+          }),
+        ),
       ],
       [],
       catalogContext,
     )
-    expect(resolution.units.map(dumpUnit => dumpUnit.address)).toEqual(['ldb/actors/1/name', 'ldb/actors/2/name'])
-    expect(resolution.units.every(dumpUnit => dumpUnit.translation === 'Kate')).toBe(true)
+    expect(resolution.units.map((dumpUnit) => dumpUnit.address)).toEqual([
+      'ldb/actors/1/name',
+      'ldb/actors/2/name',
+    ])
+    expect(resolution.units.every((dumpUnit) => dumpUnit.translation === 'Kate')).toBe(true)
   })
 
   it('collapses identical (address, translation) duplicates into one unit', () => {
@@ -94,18 +102,21 @@ describe('resolvePoDumps', () => {
       [],
       catalogContext,
     )
-    expect(resolution.abortReasons.some(reason => reason.includes('conflicting'))).toBe(true)
+    expect(resolution.abortReasons.some((reason) => reason.includes('conflicting'))).toBe(true)
   })
 
   it('skips fuzzy entries without applying them', () => {
     const resolution = resolvePoDumps(
       [
-        catalog('RPG_RT.ldb.po', entry({
-          source: 'Alex',
-          translation: 'Kate',
-          addresses: ['ldb/actors/1/name'],
-          isFuzzy: true,
-        })),
+        catalog(
+          'RPG_RT.ldb.po',
+          entry({
+            source: 'Alex',
+            translation: 'Kate',
+            addresses: ['ldb/actors/1/name'],
+            isFuzzy: true,
+          }),
+        ),
       ],
       [],
       catalogContext,
@@ -117,11 +128,14 @@ describe('resolvePoDumps', () => {
   it('counts a fuzzy entry with an empty msgstr as skipped, not untranslated', () => {
     const resolution = resolvePoDumps(
       [
-        catalog('RPG_RT.ldb.po', entry({
-          source: 'Alex',
-          addresses: ['ldb/actors/1/name'],
-          isFuzzy: true,
-        })),
+        catalog(
+          'RPG_RT.ldb.po',
+          entry({
+            source: 'Alex',
+            addresses: ['ldb/actors/1/name'],
+            isFuzzy: true,
+          }),
+        ),
       ],
       [],
       catalogContext,
@@ -138,7 +152,10 @@ describe('resolvePoDumps', () => {
     ]
     const resolution = resolvePoDumps(
       [
-        catalog('RPG_RT.ldb.po', entry({ context: 'actors.name', source: 'Alex', translation: '' })),
+        catalog(
+          'RPG_RT.ldb.po',
+          entry({ context: 'actors.name', source: 'Alex', translation: '' }),
+        ),
       ],
       collectedUnits,
       catalogContext,
@@ -150,11 +167,14 @@ describe('resolvePoDumps', () => {
   it('defers a magic-token translation to planInjection', () => {
     const resolution = resolvePoDumps(
       [
-        catalog('RPG_RT.ldb.po', entry({
-          source: 'Alex',
-          translation: 'Kate<easyrpg:new_page>',
-          addresses: ['ldb/actors/1/name'],
-        })),
+        catalog(
+          'RPG_RT.ldb.po',
+          entry({
+            source: 'Alex',
+            translation: 'Kate<easyrpg:new_page>',
+            addresses: ['ldb/actors/1/name'],
+          }),
+        ),
       ],
       [],
       catalogContext,
@@ -167,12 +187,15 @@ describe('resolvePoDumps', () => {
   it('skips a fuzzy magic-token translation like any other fuzzy entry', () => {
     const resolution = resolvePoDumps(
       [
-        catalog('RPG_RT.ldb.po', entry({
-          source: 'Alex',
-          translation: 'Kate<easyrpg:new_page>',
-          addresses: ['ldb/actors/1/name'],
-          isFuzzy: true,
-        })),
+        catalog(
+          'RPG_RT.ldb.po',
+          entry({
+            source: 'Alex',
+            translation: 'Kate<easyrpg:new_page>',
+            addresses: ['ldb/actors/1/name'],
+            isFuzzy: true,
+          }),
+        ),
       ],
       [],
       catalogContext,
@@ -187,12 +210,15 @@ describe('resolvePoDumps', () => {
     ]
     const resolution = resolvePoDumps(
       [
-        catalog('RPG_RT.ldb.po', entry({ context: 'actors.name', source: 'Alex', translation: 'Kate' })),
+        catalog(
+          'RPG_RT.ldb.po',
+          entry({ context: 'actors.name', source: 'Alex', translation: 'Kate' }),
+        ),
       ],
       collectedUnits,
       catalogContext,
     )
-    expect(resolution.units.map(dumpUnit => dumpUnit.address)).toEqual(['ldb/actors/1/name'])
+    expect(resolution.units.map((dumpUnit) => dumpUnit.address)).toEqual(['ldb/actors/1/name'])
   })
 
   it('does not reach across catalog files for a fallback match', () => {
@@ -201,13 +227,18 @@ describe('resolvePoDumps', () => {
     ]
     const resolution = resolvePoDumps(
       [
-        catalog('Map0001.po', entry({ context: 'actors.name', source: 'Alex', translation: 'Kate' })),
+        catalog(
+          'Map0001.po',
+          entry({ context: 'actors.name', source: 'Alex', translation: 'Kate' }),
+        ),
       ],
       collectedUnits,
       catalogContext,
     )
     expect(resolution.units).toEqual([])
-    expect(resolution.abortReasons.some(reason => reason.includes('no game text matches'))).toBe(true)
+    expect(resolution.abortReasons.some((reason) => reason.includes('no game text matches'))).toBe(
+      true,
+    )
   })
 
   it('normalizes a foreign msgctxt "" to no-context so it still matches', () => {
@@ -220,13 +251,13 @@ describe('resolvePoDumps', () => {
       }),
     ]
     const resolution = resolvePoDumps(
-      [
-        catalog('Map0001.po', entry({ context: '', source: 'Willkommen', translation: 'Welcome' })),
-      ],
+      [catalog('Map0001.po', entry({ context: '', source: 'Willkommen', translation: 'Welcome' }))],
       collectedUnits,
       catalogContext,
     )
-    expect(resolution.units.map(dumpUnit => dumpUnit.address)).toEqual(['lmu/1/events/1/pages/1/commands/0'])
+    expect(resolution.units.map((dumpUnit) => dumpUnit.address)).toEqual([
+      'lmu/1/events/1/pages/1/commands/0',
+    ])
     expect(resolution.units[0]!.context).toBeUndefined()
   })
 })

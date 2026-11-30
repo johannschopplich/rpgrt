@@ -26,7 +26,9 @@ export interface PoResolution {
  * translation) pairs collapse; a conflicting one aborts, guarding the
  * non-idempotent splice.
  */
-export function resolvePoDumps<T extends Pick<CollectedUnit, 'address' | 'source' | 'context' | 'catalog' | 'fileName'>>(catalogs: ParsedCatalog[], collectedUnits: T[], catalogContext: CatalogContext): PoResolution {
+export function resolvePoDumps<
+  T extends Pick<CollectedUnit, 'address' | 'source' | 'context' | 'catalog' | 'fileName'>,
+>(catalogs: ParsedCatalog[], collectedUnits: T[], catalogContext: CatalogContext): PoResolution {
   const scopeUnitsByFileName = poCatalogs(collectedUnits, catalogContext)
   const abortReasons: string[] = []
   const emittedByAddress = new Map<string, DumpUnit>()
@@ -38,17 +40,13 @@ export function resolvePoDumps<T extends Pick<CollectedUnit, 'address' | 'source
     for (const unit of scopeUnitsByFileName.get(fileName) ?? []) {
       const key = fallbackMatchKey(unit.context, unit.source)
       const bucket = scopeUnitsByKey.get(key)
-      if (bucket === undefined)
-        scopeUnitsByKey.set(key, [unit])
-      else
-        bucket.push(unit)
+      if (bucket === undefined) scopeUnitsByKey.set(key, [unit])
+      else bucket.push(unit)
     }
 
     for (const entry of entries) {
       // A foreign catalog may write msgctxt "" where rpgrt units carry no context.
-      const context = entry.context === ''
-        ? undefined
-        : entry.context
+      const context = entry.context === '' ? undefined : entry.context
       if (entry.isFuzzy) {
         fuzzySkippedCount++
         continue
@@ -56,22 +54,24 @@ export function resolvePoDumps<T extends Pick<CollectedUnit, 'address' | 'source
       if (entry.translation === '') {
         // A merged entry stands for every occurrence – count remaining work in
         // game units, mirroring the JSON path's per-unit count.
-        untranslatedCount += entry.addresses.length > 0
-          ? entry.addresses.length
-          : (scopeUnitsByKey.get(fallbackMatchKey(context, entry.source))?.length ?? 1)
+        untranslatedCount +=
+          entry.addresses.length > 0
+            ? entry.addresses.length
+            : (scopeUnitsByKey.get(fallbackMatchKey(context, entry.source))?.length ?? 1)
         continue
       }
       let addresses: string[]
       if (entry.addresses.length > 0) {
         addresses = entry.addresses
-      }
-      else {
+      } else {
         const matches = scopeUnitsByKey.get(fallbackMatchKey(context, entry.source))
         if (matches === undefined) {
-          abortReasons.push(`${fileName}: no game text matches msgctxt=${context ?? '(none)'} msgid=${JSON.stringify(entry.source)}`)
+          abortReasons.push(
+            `${fileName}: no game text matches msgctxt=${context ?? '(none)'} msgid=${JSON.stringify(entry.source)}`,
+          )
           continue
         }
-        addresses = matches.map(unit => unit.address)
+        addresses = matches.map((unit) => unit.address)
       }
       for (const address of addresses) {
         const existingUnit = emittedByAddress.get(address)
@@ -83,17 +83,14 @@ export function resolvePoDumps<T extends Pick<CollectedUnit, 'address' | 'source
             context,
             info: [],
           })
-        }
-        else if (existingUnit.translation !== entry.translation) {
+        } else if (existingUnit.translation !== entry.translation) {
           abortReasons.push(`${fileName}: address ${address} received conflicting translations`)
         }
       }
     }
   }
   return {
-    units: [
-      ...emittedByAddress.values(),
-    ],
+    units: [...emittedByAddress.values()],
     fuzzySkippedCount,
     untranslatedCount,
     abortReasons,
@@ -130,23 +127,16 @@ function controlCodeDifference(gameSource: string, translation: string): string 
   const addedCodes: string[] = []
   for (const code of collectControlCodes(translation)) {
     const count = remainingCodes.get(code) ?? 0
-    if (count > 1)
-      remainingCodes.set(code, count - 1)
-    else if (count === 1)
-      remainingCodes.delete(code)
-    else
-      addedCodes.push(code)
+    if (count > 1) remainingCodes.set(code, count - 1)
+    else if (count === 1) remainingCodes.delete(code)
+    else addedCodes.push(code)
   }
-  if (remainingCodes.size === 0 && addedCodes.length === 0)
-    return undefined
+  if (remainingCodes.size === 0 && addedCodes.length === 0) return undefined
   const differenceDescriptions: string[] = []
   if (remainingCodes.size > 0) {
-    differenceDescriptions.push(`missing ${[
-      ...remainingCodes.keys(),
-    ].join(' ')}`)
+    differenceDescriptions.push(`missing ${[...remainingCodes.keys()].join(' ')}`)
   }
-  if (addedCodes.length > 0)
-    differenceDescriptions.push(`added ${addedCodes.join(' ')}`)
+  if (addedCodes.length > 0) differenceDescriptions.push(`added ${addedCodes.join(' ')}`)
   return differenceDescriptions.join(', ')
 }
 
@@ -155,45 +145,64 @@ interface TranslationValidation {
   warning?: string
 }
 
-function validateTranslation(unit: DumpUnit, collectedUnit: CollectedUnit, context: InjectionContext): TranslationValidation {
+function validateTranslation(
+  unit: DumpUnit,
+  collectedUnit: CollectedUnit,
+  context: InjectionContext,
+): TranslationValidation {
   // Only entries that would be applied reach here – fuzzy (skipped in
   // `resolvePoDumps`) and untranslated (skipped in `planInjection`) units keep
   // their non-fatal skip, so the magic-token abort below never fires on them.
-  const magicToken = MAGIC_PAGE_TOKENS.find(token => unit.translation.includes(token))
+  const magicToken = MAGIC_PAGE_TOKENS.find((token) => unit.translation.includes(token))
   if (magicToken !== undefined)
-    return { abortReason: `${unit.address}: runtime page-manipulation token ${magicToken} is not supported by static injection` }
+    return {
+      abortReason: `${unit.address}: runtime page-manipulation token ${magicToken} is not supported by static injection`,
+    }
   const lines = unit.translation.split('\n')
-  if (collectedUnit.expectedLineCount !== undefined && lines.length !== collectedUnit.expectedLineCount) {
+  if (
+    collectedUnit.expectedLineCount !== undefined &&
+    lines.length !== collectedUnit.expectedLineCount
+  ) {
     // e.g. "Choice (2 options)" – a merged PO entry can fan out to occurrences
     // with different line-count rules; name the one that failed.
-    const unitKind = collectedUnit.info.length > 1
-      ? ` – ${collectedUnit.info[collectedUnit.info.length - 1]}`
-      : ''
-    return { abortReason: `${unit.address}: translation has ${lines.length} ${lines.length === 1
-      ? 'line'
-      : 'lines'} but exactly ${collectedUnit.expectedLineCount} required${unitKind}` }
+    const unitKind =
+      collectedUnit.info.length > 1 ? ` – ${collectedUnit.info[collectedUnit.info.length - 1]}` : ''
+    return {
+      abortReason: `${unit.address}: translation has ${lines.length} ${
+        lines.length === 1 ? 'line' : 'lines'
+      } but exactly ${collectedUnit.expectedLineCount} required${unitKind}`,
+    }
   }
   const codeDifference = controlCodeDifference(collectedUnit.source, unit.translation)
   if (codeDifference !== undefined)
-    return { abortReason: `${unit.address}: translation changes control codes (${codeDifference}) – mark the entry fuzzy to skip it` }
+    return {
+      abortReason: `${unit.address}: translation changes control codes (${codeDifference}) – mark the entry fuzzy to skip it`,
+    }
   const isRepresentable = (line: string): boolean => {
     try {
       return context.transcoder.decode(context.transcoder.encode(line)) === line
-    }
-    catch {
+    } catch {
       return false
     }
   }
   if (!lines.every(isRepresentable))
-    return { abortReason: `${unit.address}: translation is not representable in ${context.encoding}` }
+    return {
+      abortReason: `${unit.address}: translation is not representable in ${context.encoding}`,
+    }
   // The reference address is the primary key, so an edited msgid or a drifted
   // game must not abort – but silent divergence would hide a stale dump.
   if (unit.source !== collectedUnit.source)
-    return { warning: `${unit.address}: source text differs from the game – applying anyway; re-extract and merge if this is unexpected` }
+    return {
+      warning: `${unit.address}: source text differs from the game – applying anyway; re-extract and merge if this is unexpected`,
+    }
   return {}
 }
 
-export function planInjection(collectedUnits: CollectedUnit[], dumpUnits: DumpUnit[], context: InjectionContext): InjectionPlan {
+export function planInjection(
+  collectedUnits: CollectedUnit[],
+  dumpUnits: DumpUnit[],
+  context: InjectionContext,
+): InjectionPlan {
   const unitsByAddress = new Map<string, CollectedUnit>()
   for (const collectedUnit of collectedUnits) {
     if (unitsByAddress.has(collectedUnit.address))
@@ -216,12 +225,10 @@ export function planInjection(collectedUnits: CollectedUnit[], dumpUnits: DumpUn
       continue
     }
     const validation = validateTranslation(unit, collectedUnit, context)
-    if (validation.warning !== undefined)
-      warnings.push(validation.warning)
+    if (validation.warning !== undefined) warnings.push(validation.warning)
     if (validation.abortReason !== undefined) {
       abortReasons.push(validation.abortReason)
-    }
-    else {
+    } else {
       applications.push({
         collectedUnit,
         lines: unit.translation.split('\n'),

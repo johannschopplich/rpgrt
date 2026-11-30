@@ -79,10 +79,10 @@ export class ByteReader {
     let value = 0
     for (let index = 0; index < 5; index++) {
       const byte = this.readByte()
-      value = value * 0x80 + (byte & 0x7F)
+      value = value * 0x80 + (byte & 0x7f)
       if ((byte & 0x80) === 0) {
         // Five groups can carry 35 bits; the high three must be clear.
-        if (value > 0xFFFFFFFF)
+        if (value > 0xffffffff)
           throw new LcfError('BER integer exceeds 32 bits', { offset: this.offset })
         return value
       }
@@ -105,9 +105,8 @@ export class ByteReader {
     let value = 0
     for (let index = 0; index < 5; index++) {
       const byte = this.readByte()
-      value = value * 0x80 + (byte & 0x7F)
-      if ((byte & 0x80) === 0)
-        return value
+      value = value * 0x80 + (byte & 0x7f)
+      if ((byte & 0x80) === 0) return value
     }
     throw new LcfError('BER integer exceeds 35 bits', { offset: this.offset })
   }
@@ -124,18 +123,21 @@ export type ChunkStreamTerminator = 'id-zero' | 'end-of-data'
  * The single seam that owns how a chunk stream ends: nested streams close on an
  * ID-0 terminator, top-level file streams run to the end of their data.
  */
-export function* readChunkStream(reader: ByteReader, terminator: ChunkStreamTerminator = 'id-zero'): Generator<Chunk> {
+export function* readChunkStream(
+  reader: ByteReader,
+  terminator: ChunkStreamTerminator = 'id-zero',
+): Generator<Chunk> {
   while (true) {
     if (reader.isAtEnd) {
-      if (terminator === 'end-of-data')
-        return
+      if (terminator === 'end-of-data') return
       throw new LcfError('Chunk stream ended without a terminator', { offset: reader.offset })
     }
     const id = reader.readBerUnsigned()
     if (id === 0) {
-      if (terminator === 'id-zero')
-        return
-      throw new LcfError('Unexpected chunk terminator in an end-of-data stream', { offset: reader.offset })
+      if (terminator === 'id-zero') return
+      throw new LcfError('Unexpected chunk terminator in an end-of-data stream', {
+        offset: reader.offset,
+      })
     }
     const length = reader.readBerUnsigned()
     yield {

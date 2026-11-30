@@ -1,4 +1,9 @@
-import type { DefaultScalar, FieldCodec, FieldDefaultValue, FlagsDefault } from '../../src/codec/descriptors.ts'
+import type {
+  DefaultScalar,
+  FieldCodec,
+  FieldDefaultValue,
+  FlagsDefault,
+} from '../../src/codec/descriptors.ts'
 import type { FlagBit } from './tables.ts'
 import { toCamelCase } from './names.ts'
 
@@ -17,17 +22,14 @@ export function parseDefaultCell(
   codec: FieldCodec,
   constants?: ReadonlyMap<string, string>,
 ): FieldDefaultValue | undefined {
-  if (rawDefault === '')
-    return undefined
+  if (rawDefault === '') return undefined
   // Record-typed struct literals and Python range comprehensions have no scalar
   // representation; every such field is `PersistIfDefault=1`, so `resolveDefault`
   // synthesizes the value and byte-identity is unaffected.
-  if (isRecordLiteral(rawDefault) || isComprehension(rawDefault))
-    return undefined
+  if (isRecordLiteral(rawDefault) || isComprehension(rawDefault)) return undefined
   if (!rawDefault.startsWith('"') && rawDefault.includes('|')) {
     const parts = rawDefault.split('|')
-    if (parts.length !== 2)
-      throw new Error(`Bad split default: ${rawDefault}`)
+    if (parts.length !== 2) throw new Error(`Bad split default: ${rawDefault}`)
     return {
       '2k': parseLiteral(parts[0]!, codec, constants),
       '2k3': parseLiteral(parts[1]!, codec, constants),
@@ -44,62 +46,53 @@ function isComprehension(text: string): boolean {
   return / for /.test(text)
 }
 
-function parseLiteral(text: string, codec: FieldCodec, constants?: ReadonlyMap<string, string>): DefaultScalar {
-  if (text === 'True')
-    return true
-  if (text === 'False')
-    return false
-  if (text.startsWith('"') && text.endsWith('"'))
-    return unescapeCString(text.slice(1, -1))
-  if (text.startsWith('['))
-    return parseListExpression(text)
+function parseLiteral(
+  text: string,
+  codec: FieldCodec,
+  constants?: ReadonlyMap<string, string>,
+): DefaultScalar {
+  if (text === 'True') return true
+  if (text === 'False') return false
+  if (text.startsWith('"') && text.endsWith('"')) return unescapeCString(text.slice(1, -1))
+  if (text.startsWith('[')) return parseListExpression(text)
   const dbStringMatch = /^DBString\((?<symbol>\w+)\)$/.exec(text)
-  if (dbStringMatch)
-    return parseLiteral(dbStringMatch.groups!.symbol!, codec, constants)
+  if (dbStringMatch) return parseLiteral(dbStringMatch.groups!.symbol!, codec, constants)
   const constantValue = constants?.get(text)
-  if (constantValue !== undefined)
-    return parseLiteral(constantValue, codec, constants)
+  if (constantValue !== undefined) return parseLiteral(constantValue, codec, constants)
   const value = evaluateIntExpression(text) ?? Number(text)
-  if (Number.isNaN(value))
-    throw new TypeError(`Bad default literal: ${text}`)
+  if (Number.isNaN(value)) throw new TypeError(`Bad default literal: ${text}`)
   // Boolean defaults are sometimes written as plain integers.
-  if (codec.kind === 'scalar' && codec.scalar === 'boolean')
-    return value > 0
+  if (codec.kind === 'scalar' && codec.scalar === 'boolean') return value > 0
   return value
 }
 
 /** liblcf writes C sentinels like `\x1`; unescape the hex form to its code point. */
 function unescapeCString(text: string): string {
-  return text.replace(/\\x([0-9a-fA-F]+)/g, (_match, hex: string) => String.fromCharCode(Number.parseInt(hex, 16)))
+  return text.replace(/\\x([0-9a-fA-F]+)/g, (_match, hex: string) =>
+    String.fromCharCode(Number.parseInt(hex, 16)),
+  )
 }
 
 /** The only C expressions in the CSVs: a single `*` or `<<` on integer literals. */
 function evaluateIntExpression(text: string): number | undefined {
   const multiplyMatch = /^(-?\d+)\s*\*\s*(-?\d+)$/.exec(text)
-  if (multiplyMatch)
-    return Number(multiplyMatch[1]) * Number(multiplyMatch[2])
+  if (multiplyMatch) return Number(multiplyMatch[1]) * Number(multiplyMatch[2])
   const shiftMatch = /^(-?\d+)\s*<<\s*(-?\d+)$/.exec(text)
-  if (shiftMatch)
-    return Number(shiftMatch[1]) << Number(shiftMatch[2])
+  if (shiftMatch) return Number(shiftMatch[1]) << Number(shiftMatch[2])
   return undefined
 }
 
 /** `[v]` terms with an optional `*count` repeat, joined by `+`, or a plain `[v,v,…]` list. */
 function parseListExpression(text: string): number[] {
   const plainListMatch = /^\[(?<values>-?\d+(?:\s*,\s*-?\d+)+)\]$/.exec(text)
-  if (plainListMatch)
-    return plainListMatch.groups!.values!.split(',').map(Number)
+  if (plainListMatch) return plainListMatch.groups!.values!.split(',').map(Number)
   const values: number[] = []
   for (const term of text.split('+')) {
     const match = /^\[(?<value>-?\d+)\](?:\*(?<repeat>\d+))?$/.exec(term.trim())
-    if (!match)
-      throw new Error(`Bad list default: ${text}`)
+    if (!match) throw new Error(`Bad list default: ${text}`)
     const value = Number(match.groups!.value)
-    const repeatCount = match.groups!.repeat === undefined
-      ? 1
-      : Number(match.groups!.repeat)
-    for (let index = 0; index < repeatCount; index++)
-      values.push(value)
+    const repeatCount = match.groups!.repeat === undefined ? 1 : Number(match.groups!.repeat)
+    for (let index = 0; index < repeatCount; index++) values.push(value)
   }
   return values
 }

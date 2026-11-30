@@ -17,28 +17,21 @@ export interface CatalogContext {
 }
 
 /** PO catalogs follow lcftrans's naming so its tooling and EasyRPG Player match up. */
-export function poCatalogs<T extends Pick<CollectedUnit, 'catalog' | 'fileName'>>(units: T[], context: CatalogContext): Map<string, T[]> {
+export function poCatalogs<T extends Pick<CollectedUnit, 'catalog' | 'fileName'>>(
+  units: T[],
+  context: CatalogContext,
+): Map<string, T[]> {
   const catalogs = new Map<string, T[]>([
-    [
-      `${context.databaseFileName}.po`,
-      units.filter(unit => unit.catalog === 'terms'),
-    ],
-    [
-      `${context.databaseFileName}.common.po`,
-      units.filter(unit => unit.catalog === 'common'),
-    ],
-    [
-      `${context.databaseFileName}.battle.po`,
-      units.filter(unit => unit.catalog === 'battle'),
-    ],
+    [`${context.databaseFileName}.po`, units.filter((unit) => unit.catalog === 'terms')],
+    [`${context.databaseFileName}.common.po`, units.filter((unit) => unit.catalog === 'common')],
+    [`${context.databaseFileName}.battle.po`, units.filter((unit) => unit.catalog === 'battle')],
   ])
-  const treeMapUnits = units.filter(unit => unit.catalog === 'lmt')
+  const treeMapUnits = units.filter((unit) => unit.catalog === 'lmt')
   if (context.treeMapFileName !== undefined && treeMapUnits.length > 0)
     catalogs.set(`${context.treeMapFileName}.po`, treeMapUnits)
   for (const fileName of context.mapFileNames) {
-    const mapUnits = units.filter(unit => unit.fileName === fileName)
-    if (mapUnits.length > 0)
-      catalogs.set(`${fileName.replace(/\.lmu$/i, '')}.po`, mapUnits)
+    const mapUnits = units.filter((unit) => unit.fileName === fileName)
+    if (mapUnits.length > 0) catalogs.set(`${fileName.replace(/\.lmu$/i, '')}.po`, mapUnits)
   }
   return catalogs
 }
@@ -54,27 +47,26 @@ function escapePoText(text: string): string {
 
 /** gettext multiline form: one quoted segment per line, `\n` between lines only. */
 function formatPoString(keyword: string, lines: string[]): string {
-  if (lines.length <= 1)
-    return `${keyword} "${escapePoText(lines[0] ?? '')}"\n`
+  if (lines.length <= 1) return `${keyword} "${escapePoText(lines[0] ?? '')}"\n`
   let text = `${keyword} ""\n`
   lines.forEach((line, index) => {
-    text += `"${escapePoText(line)}${index < lines.length - 1
-      ? '\\n'
-      : ''}"\n`
+    text += `"${escapePoText(line)}${index < lines.length - 1 ? '\\n' : ''}"\n`
   })
   return text
 }
 
 function formatPoHeader(projectName: string): string {
-  return 'msgid ""\n'
-    + 'msgstr ""\n'
-    + `"Project-Id-Version: ${projectName} 1.0\\n"\n`
-    + '"Language-Team: YOUR NAME <mail@your.address>\\n"\n'
-    + '"Language: \\n"\n'
-    + '"MIME-Version: 1.0\\n"\n'
-    + '"Content-Type: text/plain; charset=UTF-8\\n"\n'
-    + '"Content-Transfer-Encoding: 8bit\\n"\n'
-    + '"X-CreatedBy: rpgrt"\n'
+  return (
+    'msgid ""\n' +
+    'msgstr ""\n' +
+    `"Project-Id-Version: ${projectName} 1.0\\n"\n` +
+    '"Language-Team: YOUR NAME <mail@your.address>\\n"\n' +
+    '"Language: \\n"\n' +
+    '"MIME-Version: 1.0\\n"\n' +
+    '"Content-Type: text/plain; charset=UTF-8\\n"\n' +
+    '"Content-Transfer-Encoding: 8bit\\n"\n' +
+    '"X-CreatedBy: rpgrt"\n'
+  )
 }
 
 /**
@@ -86,25 +78,21 @@ export function formatPoCatalog(units: TextUnit[], projectName: string): string 
   for (const unit of units) {
     const key = fallbackMatchKey(unit.context, unit.source)
     const group = groups.get(key)
-    if (group === undefined)
-      groups.set(key, [unit])
-    else
-      group.push(unit)
+    if (group === undefined) groups.set(key, [unit])
+    else group.push(unit)
   }
 
   let text = formatPoHeader(projectName)
   for (const group of groups.values()) {
     text += '\n'
     for (const unit of group) {
-      for (const infoLine of unit.info)
-        text += `#. ${infoLine}\n`
+      for (const infoLine of unit.info) text += `#. ${infoLine}\n`
       // A gettext reference comment per occurrence – the machine key inject
       // reads back to re-address the translation, surviving msgid edits.
       text += `#: ${unit.address}\n`
     }
     const firstUnit = group[0]!
-    if (firstUnit.context !== undefined)
-      text += `msgctxt "${escapePoText(firstUnit.context)}"\n`
+    if (firstUnit.context !== undefined) text += `msgctxt "${escapePoText(firstUnit.context)}"\n`
     text += formatPoString('msgid', firstUnit.source.split('\n'))
     text += 'msgstr ""\n'
   }
@@ -130,18 +118,15 @@ export function unescapePoText(text: string): string {
       continue
     }
     const escapeChar = text[index + 1]
-    if (escapeChar === 'n')
-      unescapedText += '\n'
-    else if (escapeChar === 't')
-      unescapedText += '\t'
-    else if (escapeChar === 'r')
-      unescapedText += '\r'
-    else if (escapeChar === '"')
-      unescapedText += '"'
-    else if (escapeChar === '\\')
-      unescapedText += '\\'
+    if (escapeChar === 'n') unescapedText += '\n'
+    else if (escapeChar === 't') unescapedText += '\t'
+    else if (escapeChar === 'r') unescapedText += '\r'
+    else if (escapeChar === '"') unescapedText += '"'
+    else if (escapeChar === '\\') unescapedText += '\\'
     else
-      throw new LcfError(`unsupported escape "\\${escapeChar ?? ''}" – only \\\\, \\n, \\t, \\r and \\" are allowed`)
+      throw new LcfError(
+        `unsupported escape "\\${escapeChar ?? ''}" – only \\\\, \\n, \\t, \\r and \\" are allowed`,
+      )
     index++
   }
   return unescapedText
@@ -192,9 +177,8 @@ export function parsePoCatalog(text: string): ParsedPoEntry[] {
           throw new LcfError(`malformed PO entry: msgid without msgstr near ${source}`)
         const translation = unescapePoText(translationSegments.join(''))
         entries.push({
-          context: contextSegments === undefined
-            ? undefined
-            : unescapePoText(contextSegments.join('')),
+          context:
+            contextSegments === undefined ? undefined : unescapePoText(contextSegments.join('')),
           source,
           translation,
           addresses,
@@ -213,17 +197,20 @@ export function parsePoCatalog(text: string): ParsedPoEntry[] {
     }
     if (line.startsWith('#')) {
       // A comment after a finished value starts a new entry.
-      if (translationSegments !== undefined)
-        commitEntry()
+      if (translationSegments !== undefined) commitEntry()
       activeKeyword = undefined
       if (line.startsWith('#:')) {
         for (const token of line.slice(2).trim().split(/\s+/)) {
-          if (token !== '')
-            addresses.push(token)
+          if (token !== '') addresses.push(token)
         }
-      }
-      else if (line.startsWith('#,')) {
-        if (line.slice(2).split(',').map(flag => flag.trim()).includes('fuzzy'))
+      } else if (line.startsWith('#,')) {
+        if (
+          line
+            .slice(2)
+            .split(',')
+            .map((flag) => flag.trim())
+            .includes('fuzzy')
+        )
           isFuzzy = true
       }
       continue
@@ -232,41 +219,27 @@ export function parsePoCatalog(text: string): ParsedPoEntry[] {
       if (activeKeyword === undefined)
         throw new LcfError(`unexpected PO continuation line without a keyword: ${line}`)
       const segment = extractQuotedSegment(line)
-      if (activeKeyword === 'msgctxt')
-        contextSegments!.push(segment)
-      else if (activeKeyword === 'msgid')
-        sourceSegments!.push(segment)
-      else
-        translationSegments!.push(segment)
+      if (activeKeyword === 'msgctxt') contextSegments!.push(segment)
+      else if (activeKeyword === 'msgid') sourceSegments!.push(segment)
+      else translationSegments!.push(segment)
       continue
     }
     if (line.startsWith('msgid_plural') || /^msgstr\s*\[/.test(line))
       throw new LcfError('plural forms are not supported')
     if (line.startsWith('msgctxt')) {
-      if (contextSegments !== undefined || sourceSegments !== undefined)
-        commitEntry()
-      contextSegments = [
-        extractQuotedSegment(line),
-      ]
+      if (contextSegments !== undefined || sourceSegments !== undefined) commitEntry()
+      contextSegments = [extractQuotedSegment(line)]
       activeKeyword = 'msgctxt'
-    }
-    else if (line.startsWith('msgid')) {
-      if (sourceSegments !== undefined)
-        commitEntry()
-      sourceSegments = [
-        extractQuotedSegment(line),
-      ]
+    } else if (line.startsWith('msgid')) {
+      if (sourceSegments !== undefined) commitEntry()
+      sourceSegments = [extractQuotedSegment(line)]
       activeKeyword = 'msgid'
-    }
-    else if (line.startsWith('msgstr')) {
+    } else if (line.startsWith('msgstr')) {
       if (sourceSegments === undefined)
         throw new LcfError(`msgstr without a preceding msgid: ${line}`)
-      translationSegments = [
-        extractQuotedSegment(line),
-      ]
+      translationSegments = [extractQuotedSegment(line)]
       activeKeyword = 'msgstr'
-    }
-    else {
+    } else {
       throw new LcfError(`unexpected line in PO catalog: ${line}`)
     }
   }

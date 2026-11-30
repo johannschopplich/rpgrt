@@ -21,8 +21,11 @@ export interface AtomicWriteResult {
  * renames remains out of scope. With `shouldKeepBackups` the backups survive the
  * commit; otherwise they are removed, and a failed removal only warns.
  */
-export function writeFilesAtomically(writes: PendingWrite[], options: { shouldKeepBackups?: boolean } = {}): AtomicWriteResult {
-  const stagedWrites = writes.map(write => ({
+export function writeFilesAtomically(
+  writes: PendingWrite[],
+  options: { shouldKeepBackups?: boolean } = {},
+): AtomicWriteResult {
+  const stagedWrites = writes.map((write) => ({
     ...write,
     tempPath: `${write.filePath}.rpgrt-tmp`,
     backupPath: `${write.filePath}.rpgrt-bak`,
@@ -35,35 +38,30 @@ export function writeFilesAtomically(writes: PendingWrite[], options: { shouldKe
   // delete the committed file instead.
   const committedNewWrites: typeof stagedWrites = []
   try {
-    for (const { tempPath, bytes } of stagedWrites)
-      writeFileSync(tempPath, bytes)
+    for (const { tempPath, bytes } of stagedWrites) writeFileSync(tempPath, bytes)
     for (const stagedWrite of stagedWrites) {
       if (existsSync(stagedWrite.filePath)) {
         renameSync(stagedWrite.filePath, stagedWrite.backupPath)
         backedUpWrites.push(stagedWrite)
         renameSync(stagedWrite.tempPath, stagedWrite.filePath)
-      }
-      else {
+      } else {
         renameSync(stagedWrite.tempPath, stagedWrite.filePath)
         committedNewWrites.push(stagedWrite)
       }
     }
-  }
-  catch (error) {
+  } catch (error) {
     const unrestoredFileNames: string[] = []
     for (const { filePath, backupPath } of backedUpWrites) {
       try {
         renameSync(backupPath, filePath)
-      }
-      catch {
+      } catch {
         unrestoredFileNames.push(basename(filePath))
       }
     }
     for (const { filePath } of committedNewWrites) {
       try {
         rmSync(filePath, { force: true })
-      }
-      catch {
+      } catch {
         unrestoredFileNames.push(basename(filePath))
       }
     }
@@ -71,16 +69,19 @@ export function writeFilesAtomically(writes: PendingWrite[], options: { shouldKe
     for (const { tempPath } of stagedWrites) {
       try {
         rmSync(tempPath, { force: true })
-      }
-      catch {}
+      } catch {}
     }
     if (unrestoredFileNames.length > 0)
-      throw new LcfError(`Writing failed and rollback left ${unrestoredFileNames.join(', ')} unrestored – recover them from their .rpgrt-bak siblings. Original error: ${(error as Error).message}`)
-    throw new LcfError(`Nothing was written – the write phase failed and every file was restored: ${(error as Error).message}`)
+      throw new LcfError(
+        `Writing failed and rollback left ${unrestoredFileNames.join(', ')} unrestored – recover them from their .rpgrt-bak siblings. Original error: ${(error as Error).message}`,
+      )
+    throw new LcfError(
+      `Nothing was written – the write phase failed and every file was restored: ${(error as Error).message}`,
+    )
   }
   if (options.shouldKeepBackups === true) {
     return {
-      backupPaths: backedUpWrites.map(write => write.backupPath),
+      backupPaths: backedUpWrites.map((write) => write.backupPath),
       warnings: [],
     }
   }
@@ -90,8 +91,7 @@ export function writeFilesAtomically(writes: PendingWrite[], options: { shouldKe
   for (const { backupPath } of backedUpWrites) {
     try {
       rmSync(backupPath, { force: true })
-    }
-    catch {
+    } catch {
       warnings.push(`Could not remove leftover backup ${basename(backupPath)}`)
     }
   }

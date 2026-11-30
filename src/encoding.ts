@@ -18,14 +18,14 @@ const singleByteTableCache = new Map<string, SingleByteTable | undefined>()
  * point instead. Returns undefined for multi-byte encodings.
  */
 function singleByteTable(encoding: string): SingleByteTable | undefined {
-  if (singleByteTableCache.has(encoding))
-    return singleByteTableCache.get(encoding)
+  if (singleByteTableCache.has(encoding)) return singleByteTableCache.get(encoding)
   const knownEncoding = encoding as Parameters<typeof iconv.decode>[1]
   const charForByte: string[] = []
   let isSingleByte = true
   for (let byte = 0; byte < 256 && isSingleByte; byte++) {
     const char = iconv.decode(Uint8Array.of(byte), knownEncoding)
-    isSingleByte = char.length === 1 && iconv.decode(Uint8Array.of(byte, 0x41), knownEncoding) === `${char}A`
+    isSingleByte =
+      char.length === 1 && iconv.decode(Uint8Array.of(byte, 0x41), knownEncoding) === `${char}A`
     charForByte.push(char)
   }
   let table: SingleByteTable | undefined
@@ -65,10 +65,9 @@ const WINDOWS_CODE_PAGE_NAMES = [
 
 /** Maps a Windows code page to its `cp<N>` name, so `1252`, `windows-1252`, and `cp1252` record alike. */
 export function canonicalEncodingName(encoding: string): string {
-  if (!iconv.encodingExists(encoding))
-    return encoding
+  if (!iconv.encodingExists(encoding)) return encoding
   const codec = iconv.getCodec(encoding)
-  return WINDOWS_CODE_PAGE_NAMES.find(name => iconv.getCodec(name) === codec) ?? encoding
+  return WINDOWS_CODE_PAGE_NAMES.find((name) => iconv.getCodec(name) === codec) ?? encoding
 }
 
 /** The encoding name follows iconv-lite naming. */
@@ -80,8 +79,7 @@ export function createTranscoder(encoding: string): Transcoder {
     return {
       decode(bytes) {
         let text = ''
-        for (const byte of bytes)
-          text += table.charForByte[byte]
+        for (const byte of bytes) text += table.charForByte[byte]
         return text
       },
       encode(text) {
@@ -97,23 +95,25 @@ export function createTranscoder(encoding: string): Transcoder {
     }
   }
   const knownEncoding = encoding as Parameters<typeof iconv.decode>[1]
-  const roundTrips = (text: string): boolean => iconv.decode(iconv.encode(text, knownEncoding), knownEncoding) === text
+  const roundTrips = (text: string): boolean =>
+    iconv.decode(iconv.encode(text, knownEncoding), knownEncoding) === text
   return {
-    decode: bytes => iconv.decode(bytes, knownEncoding),
+    decode: (bytes) => iconv.decode(bytes, knownEncoding),
     // iconv-lite substitutes `?` for an unmappable character.
     encode(text) {
       const bytes = iconv.encode(text, knownEncoding)
       if (iconv.decode(bytes, knownEncoding) !== text)
-        throw unrepresentableError([...text].find(char => !roundTrips(char)), encoding)
+        throw unrepresentableError(
+          [...text].find((char) => !roundTrips(char)),
+          encoding,
+        )
       return bytes
     },
   }
 }
 
 function unrepresentableError(char: string | undefined, encoding: string): LcfError {
-  const subject = char === undefined
-    ? 'Text'
-    : `Character ${JSON.stringify(char)}`
+  const subject = char === undefined ? 'Text' : `Character ${JSON.stringify(char)}`
   return new LcfError(`${subject} is not representable in ${encoding}`)
 }
 
@@ -121,8 +121,7 @@ function isLosslessFor(encoding: string, bytes: Uint8Array): boolean {
   const transcoder = createTranscoder(encoding)
   try {
     return bytesEqual(transcoder.encode(transcoder.decode(bytes)), bytes)
-  }
-  catch {
+  } catch {
     return false
   }
 }
@@ -134,13 +133,14 @@ export function encodingFromIni(iniText: string): string | undefined {
     const trimmedLine = line.trim()
     if (trimmedLine.startsWith('[')) {
       isInEasyRpgSection = /^\[easyrpg\]$/i.test(trimmedLine)
-    }
-    else if (isInEasyRpgSection) {
+    } else if (isInEasyRpgSection) {
       const separatorIndex = trimmedLine.indexOf('=')
-      if (separatorIndex !== -1 && trimmedLine.slice(0, separatorIndex).trim().toLowerCase() === 'encoding') {
+      if (
+        separatorIndex !== -1 &&
+        trimmedLine.slice(0, separatorIndex).trim().toLowerCase() === 'encoding'
+      ) {
         const hint = trimmedLine.slice(separatorIndex + 1).trim()
-        if (hint.length > 0)
-          return normalizeEncodingHint(hint)
+        if (hint.length > 0) return normalizeEncodingHint(hint)
       }
     }
   }
@@ -148,9 +148,7 @@ export function encodingFromIni(iniText: string): string | undefined {
 }
 
 function normalizeEncodingHint(hint: string): string {
-  return /^\d+$/.test(hint)
-    ? `cp${hint}`
-    : hint
+  return /^\d+$/.test(hint) ? `cp${hint}` : hint
 }
 
 /**
@@ -159,9 +157,9 @@ function normalizeEncodingHint(hint: string): string {
  * controls, and the plain multi-byte names lack the Windows extensions.
  */
 const DETECTED_ENCODING_NORMALIZATION: Record<string, string> = {
-  'Shift_JIS': 'cp932',
+  Shift_JIS: 'cp932',
   'EUC-KR': 'cp949',
-  'GB18030': 'cp936',
+  GB18030: 'cp936',
   'ISO-8859-1': 'cp1252',
   'ISO-8859-2': 'cp1250',
   'ISO-8859-5': 'cp1251',
@@ -182,8 +180,7 @@ const IGNORED_DETECTION_VERDICTS = new Set(['ASCII', 'UTF-16BE', 'UTF-16LE'])
  * those the detector's ranking and the normalization table carry the decision.
  */
 export function detectEncoding(stringBytes: Uint8Array): string | undefined {
-  if (stringBytes.length === 0)
-    return undefined
+  if (stringBytes.length === 0) return undefined
   // Short samples give the detector little to work with; liblcf concatenates
   // the sample to itself until it reaches 100 bytes.
   let sample = stringBytes
@@ -194,11 +191,9 @@ export function detectEncoding(stringBytes: Uint8Array): string | undefined {
     sample = doubledSample
   }
   for (const candidate of analyse(sample)) {
-    if (IGNORED_DETECTION_VERDICTS.has(candidate.name))
-      continue
+    if (IGNORED_DETECTION_VERDICTS.has(candidate.name)) continue
     const encoding = DETECTED_ENCODING_NORMALIZATION[candidate.name] ?? candidate.name
-    if (iconv.encodingExists(encoding) && isLosslessFor(encoding, stringBytes))
-      return encoding
+    if (iconv.encodingExists(encoding) && isLosslessFor(encoding, stringBytes)) return encoding
   }
   return undefined
 }

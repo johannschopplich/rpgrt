@@ -1,22 +1,35 @@
-import type { Actor, Database, EngineVersion, EventPage, MapInfo, MapUnit, TreeMap } from '../src/index.ts'
+import type {
+  Actor,
+  Database,
+  EngineVersion,
+  EventPage,
+  MapInfo,
+  MapUnit,
+  TreeMap,
+} from '../src/index.ts'
 import { describe, expect, it } from 'vitest'
 import { ByteReader, readChunkStream } from '../src/codec/reader.ts'
-import { decodeDatabase, decodeMapUnit, decodeTreeMap, defaultRecord, encodeDatabase, encodeMapUnit, encodeTreeMap } from '../src/index.ts'
+import {
+  decodeDatabase,
+  decodeMapUnit,
+  decodeTreeMap,
+  defaultRecord,
+  encodeDatabase,
+  encodeMapUnit,
+  encodeTreeMap,
+} from '../src/index.ts'
 
 const engines: EngineVersion[] = ['2k', '2k3']
 
 function chunkIds(payload: Uint8Array): number[] {
-  return [
-    ...readChunkStream(new ByteReader(payload), 'id-zero'),
-  ].map(chunk => chunk.id)
+  return [...readChunkStream(new ByteReader(payload), 'id-zero')].map((chunk) => chunk.id)
 }
 
 function topLevelChunkLength(databaseBytes: Uint8Array, chunkId: number): number | undefined {
   const reader = new ByteReader(databaseBytes)
   reader.skip(reader.readBerUnsigned())
   for (const chunk of readChunkStream(reader, 'end-of-data')) {
-    if (chunk.id === chunkId)
-      return chunk.bytes.length
+    if (chunk.id === chunkId) return chunk.bytes.length
   }
   return undefined
 }
@@ -25,8 +38,7 @@ function termsChunkIds(databaseBytes: Uint8Array): number[] {
   const reader = new ByteReader(databaseBytes)
   reader.skip(reader.readBerUnsigned())
   for (const chunk of readChunkStream(reader, 'end-of-data')) {
-    if (chunk.id === 0x15)
-      return chunkIds(chunk.bytes)
+    if (chunk.id === 0x15) return chunkIds(chunk.bytes)
   }
   throw new Error('No Terms chunk in the encoded database')
 }
@@ -56,7 +68,7 @@ describe('terms omission quirk', () => {
 })
 
 describe('database version framing', () => {
-  const DATABASE_VERSION_CHUNK_ID = 0x1A
+  const DATABASE_VERSION_CHUNK_ID = 0x1a
 
   it('writes version 0 as an empty chunk in a 2k3 database', () => {
     const database = defaultRecord('Database', '2k3') as unknown as Database
@@ -107,9 +119,7 @@ describe('2k3-only chunk write-back in a 2k file', () => {
     const bytes = encodeDatabase(database, { engine: '2k' })
     const decoded = decodeDatabase(bytes, { engine: '2k' })
     expect(decoded.terrains[0]!.specialFlags.backParty).toBe(true)
-    expect([
-      ...encodeDatabase(decoded, { engine: '2k' }),
-    ]).toEqual([...bytes])
+    expect([...encodeDatabase(decoded, { engine: '2k' })]).toEqual([...bytes])
   })
 })
 
@@ -120,20 +130,8 @@ describe('map unit wire bytes', () => {
     // A default record persists only its persist-if-default chunks, ascending by
     // id, each framed as [BER id][BER length][payload], then the stream's 0x00
     // terminator.
-    const header = [
-      0x0A,
-      0x4C,
-      0x63,
-      0x66,
-      0x4D,
-      0x61,
-      0x70,
-      0x55,
-      0x6E,
-      0x69,
-      0x74,
-    ]
-    const scrollType = [0x0B, 0x01, 0x00]
+    const header = [0x0a, 0x4c, 0x63, 0x66, 0x4d, 0x61, 0x70, 0x55, 0x6e, 0x69, 0x74]
+    const scrollType = [0x0b, 0x01, 0x00]
     const lowerLayer = [0x47, 0x00]
     const upperLayer = [0x48, 0x00]
     const events = [0x51, 0x01, 0x00]
@@ -148,9 +146,7 @@ describe('map unit wire bytes', () => {
     ]
     for (const engine of engines) {
       const mapUnit = defaultRecord('MapUnit', engine) as unknown as MapUnit
-      expect([
-        ...encodeMapUnit(mapUnit, { engine }),
-      ]).toEqual(expectedBytes)
+      expect([...encodeMapUnit(mapUnit, { engine })]).toEqual(expectedBytes)
     }
   })
 
@@ -160,9 +156,9 @@ describe('map unit wire bytes', () => {
     const mapUnit = defaultRecord('MapUnit', '2k') as unknown as MapUnit
     mapUnit.chipsetId = 7
     const bytes = encodeMapUnit(mapUnit, { engine: '2k' })
-    expect([
-      ...bytes.slice(MAP_UNIT_HEADER_LENGTH, MAP_UNIT_HEADER_LENGTH + 3),
-    ]).toEqual([0x01, 0x01, 0x07])
+    expect([...bytes.slice(MAP_UNIT_HEADER_LENGTH, MAP_UNIT_HEADER_LENGTH + 3)]).toEqual([
+      0x01, 0x01, 0x07,
+    ])
   })
 
   it('encodes a BER integer of 300 with a continuation byte', () => {
@@ -172,9 +168,9 @@ describe('map unit wire bytes', () => {
     const mapUnit = defaultRecord('MapUnit', '2k') as unknown as MapUnit
     mapUnit.height = 300
     const bytes = encodeMapUnit(mapUnit, { engine: '2k' })
-    expect([
-      ...bytes.slice(MAP_UNIT_HEADER_LENGTH, MAP_UNIT_HEADER_LENGTH + 4),
-    ]).toEqual([0x03, 0x02, 0x82, 0x2C])
+    expect([...bytes.slice(MAP_UNIT_HEADER_LENGTH, MAP_UNIT_HEADER_LENGTH + 4)]).toEqual([
+      0x03, 0x02, 0x82, 0x2c,
+    ])
   })
 })
 

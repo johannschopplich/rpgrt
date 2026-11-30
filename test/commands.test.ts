@@ -11,7 +11,10 @@ const createDirectory = useTemporaryDirectories()
 
 function writeMap(directory: string): string {
   const mapPath = join(directory, 'Map0001.lmu')
-  writeFileSync(mapPath, encodeMapUnit(defaultRecord('MapUnit', '2k') as unknown as MapUnit, { engine: '2k' }))
+  writeFileSync(
+    mapPath,
+    encodeMapUnit(defaultRecord('MapUnit', '2k') as unknown as MapUnit, { engine: '2k' }),
+  )
   return mapPath
 }
 
@@ -52,10 +55,10 @@ describe('convert json validation', () => {
     const directory = createDirectory()
     const mapPath = writeMap(directory)
     convertFile(mapPath)
-    const envelope = JSON.parse(readFileSync(`${mapPath}.json`, 'utf8')) as { data: Record<string, unknown> }
-    envelope.data._unknown = [
-      { id: 'not-a-number', bytes: 42 },
-    ]
+    const envelope = JSON.parse(readFileSync(`${mapPath}.json`, 'utf8')) as {
+      data: Record<string, unknown>
+    }
+    envelope.data._unknown = [{ id: 'not-a-number', bytes: 42 }]
     writeFileSync(`${mapPath}.json`, JSON.stringify(envelope))
     expect(() => convertFile(`${mapPath}.json`)).toThrow('Malformed _unknown chunk')
   })
@@ -64,10 +67,10 @@ describe('convert json validation', () => {
     const directory = createDirectory()
     const mapPath = writeMap(directory)
     convertFile(mapPath)
-    const envelope = JSON.parse(readFileSync(`${mapPath}.json`, 'utf8')) as { data: Record<string, unknown> }
-    envelope.data._unknown = [
-      { id: 0x63, bytes: 'AQI=', beforeId: 'x' },
-    ]
+    const envelope = JSON.parse(readFileSync(`${mapPath}.json`, 'utf8')) as {
+      data: Record<string, unknown>
+    }
+    envelope.data._unknown = [{ id: 0x63, bytes: 'AQI=', beforeId: 'x' }]
     writeFileSync(`${mapPath}.json`, JSON.stringify(envelope))
     expect(() => convertFile(`${mapPath}.json`)).toThrow('Malformed _unknown chunk')
   })
@@ -76,10 +79,15 @@ describe('convert json validation', () => {
 describe('extract overwrite guards', () => {
   it('rejects an existing output unless --force is passed, naming it', () => {
     const directory = createDirectory()
-    writeFileSync(join(directory, 'RPG_RT.ldb'), encodeDatabase(defaultRecord('Database', '2k') as unknown as Database, { engine: '2k' }))
+    writeFileSync(
+      join(directory, 'RPG_RT.ldb'),
+      encodeDatabase(defaultRecord('Database', '2k') as unknown as Database, { engine: '2k' }),
+    )
     const outputPath = join(directory, 'strings.json')
     writeFileSync(outputPath, '{}')
-    expect(() => extractGame(directory, { output: outputPath })).toThrow(`pass --force to overwrite: ${outputPath}`)
+    expect(() => extractGame(directory, { output: outputPath })).toThrow(
+      `pass --force to overwrite: ${outputPath}`,
+    )
     expect(() => extractGame(directory, { output: outputPath, isForce: true })).not.toThrow()
   })
 })

@@ -4,7 +4,13 @@ import { join } from 'node:path'
 import { uint8ArrayToHex } from 'uint8array-extras'
 import { describe, expect, it } from 'vitest'
 import { convertFile } from '../src/commands/convert.ts'
-import { decodeDatabase, decodeMapUnit, decodeSave, decodeTreeMap, encodeDatabase } from '../src/index.ts'
+import {
+  decodeDatabase,
+  decodeMapUnit,
+  decodeSave,
+  decodeTreeMap,
+  encodeDatabase,
+} from '../src/index.ts'
 import { buildFixtures } from './fixtures/build.ts'
 import { reencode } from './reencode.ts'
 import { useTemporaryDirectories } from './utils.ts'
@@ -23,7 +29,9 @@ describe('fixture integrity', () => {
   })
 
   it.each(buildFixtures())('$fileName round-trips byte-identically', (fixture) => {
-    expect(reencode(committedBytes(fixture.fileName), fixture.fileName, fixture.engine)).toEqual(fixture.bytes)
+    expect(reencode(committedBytes(fixture.fileName), fixture.fileName, fixture.engine)).toEqual(
+      fixture.bytes,
+    )
   })
 })
 
@@ -45,7 +53,11 @@ describe('fixture behavior', () => {
   it('reports the JSON conversion of a NaN save as not byte-identical', () => {
     const inputPath = join(createDirectory(), 'nan.lsd')
     writeFileSync(inputPath, committedBytes('nan.lsd'))
-    const result = convertFile(inputPath, { output: `${inputPath}.json`, engine: '2k3', isForce: true })
+    const result = convertFile(inputPath, {
+      output: `${inputPath}.json`,
+      engine: '2k3',
+      isForce: true,
+    })
     expect(result.isByteIdentical).toBe(false)
   })
 
@@ -54,12 +66,10 @@ describe('fixture behavior', () => {
     const warnings: string[] = []
     const database = decodeDatabase(bytes, {
       engine: '2k',
-      onWarning: message => warnings.push(message),
+      onWarning: (message) => warnings.push(message),
     }) as Database
     expect(database._header).toBe('LcfDataBasE')
-    expect(warnings).toEqual([
-      expect.stringContaining('LcfDataBasE'),
-    ])
+    expect(warnings).toEqual([expect.stringContaining('LcfDataBasE')])
     expect(encodeDatabase(database, { engine: '2k' })).toEqual(bytes)
   })
 
@@ -72,7 +82,7 @@ describe('fixture behavior', () => {
 
   it('decodes the tree map hierarchy', () => {
     const treeMap = decodeTreeMap(committedBytes('world.lmt'), { engine: '2k' })
-    expect(treeMap.maps.map(mapInfo => mapInfo.name)).toEqual(['Fixture', 'Dorf', 'Höhle'])
+    expect(treeMap.maps.map((mapInfo) => mapInfo.name)).toEqual(['Fixture', 'Dorf', 'Höhle'])
     expect(treeMap.start.partyMapId).toBe(1)
   })
 })

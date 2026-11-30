@@ -13,11 +13,8 @@ function makeSave(engine: EngineVersion): Save {
 function topLevelChunk(bytes: Uint8Array, id: number): Chunk {
   const reader = new ByteReader(bytes)
   reader.skip(reader.readBerUnsigned())
-  const chunk = [
-    ...readChunkStream(reader, 'end-of-data'),
-  ].find(chunk => chunk.id === id)
-  if (chunk === undefined)
-    throw new Error(`No top-level chunk ${id} in the encoded save`)
+  const chunk = [...readChunkStream(reader, 'end-of-data')].find((chunk) => chunk.id === id)
+  if (chunk === undefined) throw new Error(`No top-level chunk ${id} in the encoded save`)
   return chunk
 }
 
@@ -26,9 +23,7 @@ function topLevelChunk(bytes: Uint8Array, id: number): Chunk {
 function topLevelChunkIds(bytes: Uint8Array): number[] {
   const reader = new ByteReader(bytes)
   reader.skip(reader.readBerUnsigned())
-  return [
-    ...readChunkStream(reader, 'end-of-data'),
-  ].map(chunk => chunk.id)
+  return [...readChunkStream(reader, 'end-of-data')].map((chunk) => chunk.id)
 }
 
 describe.each(engines)('save round trip (%s)', (engine) => {
@@ -37,11 +32,9 @@ describe.each(engines)('save round trip (%s)', (engine) => {
     const bytes = encodeSave(save, { engine })
     // Independent wire anchor: BER length 11, then the magic – not derived from
     // the codec under test.
-    expect([
-      ...bytes.slice(0, 12),
-    ]).toEqual([
-      0x0B,
-      ...'LcfSaveData'.split('').map(character => character.charCodeAt(0)),
+    expect([...bytes.slice(0, 12)]).toEqual([
+      0x0b,
+      ...'LcfSaveData'.split('').map((character) => character.charCodeAt(0)),
     ])
     expect(decodeSave(bytes, { engine })).toStrictEqual(save)
   })
@@ -88,7 +81,7 @@ describe.each(engines)('save round trip (%s)', (engine) => {
     ] as unknown as Save['actors']
 
     const decoded = decodeSave(encodeSave(save, { engine }), { engine })
-    expect(decoded.actors.map(actor => actor.id)).toStrictEqual([2, 7])
+    expect(decoded.actors.map((actor) => actor.id)).toStrictEqual([2, 7])
     expect(decoded).toStrictEqual(save)
   })
 
@@ -124,33 +117,22 @@ describe.each(engines)('save round trip (%s)', (engine) => {
 
     const reader = new ByteReader(bytes)
     reader.skip(reader.readBerUnsigned())
-    const systemChunk = [
-      ...readChunkStream(reader, 'end-of-data'),
-    ].find(chunk => chunk.id === 0x65)!
-    const systemChunks = [
-      ...readChunkStream(new ByteReader(systemChunk.bytes), 'id-zero'),
-    ]
-    const switchesChunk = systemChunks.find(chunk => chunk.id === 0x20)!
-    const variablesChunk = systemChunks.find(chunk => chunk.id === 0x22)!
+    const systemChunk = [...readChunkStream(reader, 'end-of-data')].find(
+      (chunk) => chunk.id === 0x65,
+    )!
+    const systemChunks = [...readChunkStream(new ByteReader(systemChunk.bytes), 'id-zero')]
+    const switchesChunk = systemChunks.find((chunk) => chunk.id === 0x20)!
+    const variablesChunk = systemChunks.find((chunk) => chunk.id === 0x22)!
     expect([...switchesChunk.bytes]).toEqual([0x01, 0x00, 0x01])
     // int32 -2 and 100000, little-endian – signed in, unsigned out.
-    expect([...variablesChunk.bytes]).toEqual([
-      0xFE,
-      0xFF,
-      0xFF,
-      0xFF,
-      0xA0,
-      0x86,
-      0x01,
-      0x00,
-    ])
+    expect([...variablesChunk.bytes]).toEqual([0xfe, 0xff, 0xff, 0xff, 0xa0, 0x86, 0x01, 0x00])
   })
 
   it('preserves an unknown top-level chunk through re-encode', () => {
     const save = makeSave(engine)
-    ;(save as unknown as { _unknown: { id: number, bytes: Uint8Array }[] })._unknown = [
+    ;(save as unknown as { _unknown: { id: number; bytes: Uint8Array }[] })._unknown = [
       {
-        id: 0xF0,
+        id: 0xf0,
         bytes: new Uint8Array([1, 2, 3, 4]),
       },
     ]
@@ -174,20 +156,7 @@ describe('save wire bytes', () => {
     const title = [0x02, 0x01, 0x01]
     const skillsSize = [0x33, 0x01, 0x00]
     const skillsData = [0x34, 0x00]
-    const equipped = [
-      0x3D,
-      0x0A,
-      0,
-      0,
-      0,
-      0,
-      0,
-      0,
-      0,
-      0,
-      0,
-      0,
-    ]
+    const equipped = [0x3d, 0x0a, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]
     const statusData = [0x52, 0x00]
     const terminator = [0x00]
     const actorChunkStream = [
@@ -200,13 +169,7 @@ describe('save wire bytes', () => {
       ...terminator,
     ]
     const count = [0x02]
-    const expectedBytes = [
-      ...count,
-      0x02,
-      ...actorChunkStream,
-      0x07,
-      ...actorChunkStream,
-    ]
+    const expectedBytes = [...count, 0x02, ...actorChunkStream, 0x07, ...actorChunkStream]
 
     const save = makeSave('2k')
     save.actors = [
@@ -220,33 +183,23 @@ describe('save wire bytes', () => {
       },
     ] as unknown as Save['actors']
     // `actors` is top-level chunk id 0x6C.
-    expect([
-      ...topLevelChunk(encodeSave(save, { engine: '2k' }), 0x6C).bytes,
-    ]).toEqual(expectedBytes)
+    expect([...topLevelChunk(encodeSave(save, { engine: '2k' }), 0x6c).bytes]).toEqual(
+      expectedBytes,
+    )
   })
 
   it('merges the SaveMapEventBase chunk ids into the party location, sorted', () => {
     // `SaveMapEventBase` is flattened into `SavePartyLocation`, its chunks merged
     // ahead of the derived struct's own and sorted by id. A default party
     // location writes exactly the base struct's persist-if-default chunks.
-    const expectedBaseIds = [
-      0x0B,
-      0x0C,
-      0x0D,
-      0x15,
-      0x16,
-      0x21,
-      0x23,
-      0x25,
-      0x29,
-    ]
+    const expectedBaseIds = [0x0b, 0x0c, 0x0d, 0x15, 0x16, 0x21, 0x23, 0x25, 0x29]
     for (const engine of engines) {
       const save = makeSave(engine)
       // `partyLocation` is top-level chunk id 0x68.
       const partyChunk = topLevelChunk(encodeSave(save, { engine }), 0x68)
-      const ids = [
-        ...readChunkStream(new ByteReader(partyChunk.bytes), 'id-zero'),
-      ].map(chunk => chunk.id)
+      const ids = [...readChunkStream(new ByteReader(partyChunk.bytes), 'id-zero')].map(
+        (chunk) => chunk.id,
+      )
       expect(ids).toEqual(expectedBaseIds)
     }
   })
@@ -263,19 +216,10 @@ describe('save wire bytes', () => {
       } as unknown as Save['partyLocation']
 
       const partyChunk = topLevelChunk(encodeSave(save, { engine }), 0x68)
-      const doubleChunk = [
-        ...readChunkStream(new ByteReader(partyChunk.bytes), 'id-zero'),
-      ].find(chunk => chunk.id === 0x54)!
-      expect([...doubleChunk.bytes]).toEqual([
-        0x00,
-        0x00,
-        0x00,
-        0x00,
-        0x00,
-        0x00,
-        0x04,
-        0xC0,
-      ])
+      const doubleChunk = [...readChunkStream(new ByteReader(partyChunk.bytes), 'id-zero')].find(
+        (chunk) => chunk.id === 0x54,
+      )!
+      expect([...doubleChunk.bytes]).toEqual([0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x04, 0xc0])
     }
   })
 
@@ -284,12 +228,15 @@ describe('save wire bytes', () => {
     // 0x55 and 0x65, so an unknown chunk in that region precedes known chunks
     // with lower ids – only the `beforeId` anchor can place it.
     const save = makeSave('2k3')
-    save.partyLocation = { ...save.partyLocation, boarding: true } as unknown as Save['partyLocation']
+    save.partyLocation = {
+      ...save.partyLocation,
+      boarding: true,
+    } as unknown as Save['partyLocation']
     const decodedSave = decodeSave(encodeSave(save, { engine: '2k3' }), { engine: '2k3' })
     decodedSave.partyLocation._unknown = [
       {
-        id: 0xCD,
-        bytes: Uint8Array.from([0xAA, 0xBB]),
+        id: 0xcd,
+        bytes: Uint8Array.from([0xaa, 0xbb]),
         beforeId: 0x65,
       },
     ]
@@ -297,8 +244,8 @@ describe('save wire bytes', () => {
     const bytes = encodeSave(decodedSave, { engine: '2k3' })
     const partyChunkIds = [
       ...readChunkStream(new ByteReader(topLevelChunk(bytes, 0x68).bytes), 'id-zero'),
-    ].map(chunk => chunk.id)
-    expect(partyChunkIds.indexOf(0xCD)).toBe(partyChunkIds.indexOf(0x65) - 1)
+    ].map((chunk) => chunk.id)
+    expect(partyChunkIds.indexOf(0xcd)).toBe(partyChunkIds.indexOf(0x65) - 1)
 
     const again = decodeSave(bytes, { engine: '2k3' })
     expect(again.partyLocation._unknown).toStrictEqual(decodedSave.partyLocation._unknown)
@@ -317,14 +264,16 @@ describe('save wire bytes', () => {
     // inside it. The three-element gap encodes as BER 0x800000000 - 3 = wire
     // ff ff ff ff 7d.
     const systemChunk = topLevelChunk(bytes, 0x65)
-    const stringsChunk = [
-      ...readChunkStream(new ByteReader(systemChunk.bytes), 'id-zero'),
-    ].find(chunk => chunk.id === 0x24)!
-    const gapMarker = [0xFF, 0xFF, 0xFF, 0xFF, 0x7D]
-    const hasGapMarker = [
-      ...stringsChunk.bytes.keys(),
-    ]
-      .some(offset => bytesEqual(stringsChunk.bytes.slice(offset, offset + gapMarker.length), Uint8Array.from(gapMarker)))
+    const stringsChunk = [...readChunkStream(new ByteReader(systemChunk.bytes), 'id-zero')].find(
+      (chunk) => chunk.id === 0x24,
+    )!
+    const gapMarker = [0xff, 0xff, 0xff, 0xff, 0x7d]
+    const hasGapMarker = [...stringsChunk.bytes.keys()].some((offset) =>
+      bytesEqual(
+        stringsChunk.bytes.slice(offset, offset + gapMarker.length),
+        Uint8Array.from(gapMarker),
+      ),
+    )
     expect(hasGapMarker).toBe(true)
 
     // The embedded gap survives the round trip; the trailing empty run is

@@ -4,7 +4,11 @@ import { describe, expect, it } from 'vitest'
 import { createTranscoder } from '../src/encoding.ts'
 import { defaultRecord } from '../src/index.ts'
 import { planInjection } from '../src/translation/inject.ts'
-import { collectDatabaseUnits, collectMapUnits, collectTreeMapUnits } from '../src/translation/units.ts'
+import {
+  collectDatabaseUnits,
+  collectMapUnits,
+  collectTreeMapUnits,
+} from '../src/translation/units.ts'
 
 function command(code: number, string = '', indent = 0, parameters: number[] = []): EventCommand {
   return { code, indent, string, parameters }
@@ -39,7 +43,7 @@ describe('map command units', () => {
       command(10110, 'Next'),
     ]
     const units = collectMapUnits(mapUnitWithCommands(commands), 42, 'Map0042.lmu')
-    expect(units.map(unit => [unit.address, unit.source])).toEqual([
+    expect(units.map((unit) => [unit.address, unit.source])).toEqual([
       ['lmu/42/events/7/pages/1/commands/0', 'Hello\nWorld'],
       ['lmu/42/events/7/pages/1/commands/3', 'Next'],
     ])
@@ -47,9 +51,7 @@ describe('map command units', () => {
   })
 
   it('strips raw control characters but keeps escape sequences verbatim', () => {
-    const commands = [
-      command(10110, 'Say \\c[3]hi\x02 there'),
-    ]
+    const commands = [command(10110, 'Say \\c[3]hi\x02 there')]
     const units = collectMapUnits(mapUnitWithCommands(commands), 1, 'Map0001.lmu')
     expect(units[0]!.source).toBe('Say \\c[3]hi there')
   })
@@ -64,7 +66,7 @@ describe('map command units', () => {
       command(20141, '', 0, [4]),
     ]
     const units = collectMapUnits(mapUnitWithCommands(commands), 1, 'Map0001.lmu')
-    expect(units.map(unit => unit.source)).toEqual(['Pick one', 'Yes\nNo', 'Great'])
+    expect(units.map((unit) => unit.source)).toEqual(['Pick one', 'Yes\nNo', 'Great'])
     expect(units[0]!.info).toContain('Contains choice at line 2 (2 options)')
     expect(units[1]!.info).toContain('Choice (2 options, embedded in a message)')
     expect(units[1]!.expectedLineCount).toBe(2)
@@ -78,7 +80,7 @@ describe('map command units', () => {
       command(12010, 'ignored', 0, [1, 0, 1]),
     ]
     const units = collectMapUnits(mapUnitWithCommands(commands), 1, 'Map0001.lmu')
-    expect(units.map(unit => [unit.source, unit.context])).toEqual([
+    expect(units.map((unit) => [unit.source, unit.context])).toEqual([
       ['Alex', 'actors.name'],
       ['Hero', 'actors.title'],
       ['Alex', 'actors.name'],
@@ -95,11 +97,11 @@ describe('map command units', () => {
       command(20141, '', 0, [4]),
     ]
     const units = collectMapUnits(mapUnitWithCommands(commands), 1, 'Map0001.lmu')
-    expect(units.map(unit => unit.source)).toEqual(['Msg', 'A\nB', 'Inner'])
+    expect(units.map((unit) => unit.source)).toEqual(['Msg', 'A\nB', 'Inner'])
     units[0]!.applyTranslation(['M1', 'M2'])
     units[1]!.applyTranslation(['X', 'Y'])
     units[2]!.applyTranslation(['Deep', 'Deeper'])
-    expect(commands.map(entry => [entry.code, entry.string])).toEqual([
+    expect(commands.map((entry) => [entry.code, entry.string])).toEqual([
       [10110, 'M1'],
       [20110, 'M2'],
       [10140, 'X/Y'],
@@ -112,15 +114,11 @@ describe('map command units', () => {
   })
 
   it('grows and shrinks message command lists on apply', () => {
-    const commands = [
-      command(10110, 'One'),
-      command(20110, 'Two'),
-      command(10110, 'Standalone'),
-    ]
+    const commands = [command(10110, 'One'), command(20110, 'Two'), command(10110, 'Standalone')]
     const units = collectMapUnits(mapUnitWithCommands(commands), 1, 'Map0001.lmu')
     units[1]!.applyTranslation(['A', 'B', 'C'])
     units[0]!.applyTranslation(['Single'])
-    expect(commands.map(entry => [entry.code, entry.string])).toEqual([
+    expect(commands.map((entry) => [entry.code, entry.string])).toEqual([
       [10110, 'Single'],
       [10110, 'A'],
       [20110, 'B'],
@@ -154,9 +152,7 @@ describe('database units', () => {
       {
         ...defaultRecord('CommonEvent', '2k'),
         id: 2,
-        eventCommands: [
-          command(10110, 'Gemeinsam'),
-        ],
+        eventCommands: [command(10110, 'Gemeinsam')],
       } as never,
     ]
     database.troops = [
@@ -167,9 +163,7 @@ describe('database units', () => {
           {
             id: 1,
             ...defaultRecord('TroopPage', '2k'),
-            eventCommands: [
-              command(10110, 'Kampf!'),
-            ],
+            eventCommands: [command(10110, 'Kampf!')],
           },
         ],
       } as never,
@@ -179,14 +173,14 @@ describe('database units', () => {
 
   it('collects whitelisted fields with liblcf contexts', () => {
     const units = collectDatabaseUnits(databaseWithText(), 'RPG_RT.ldb')
-    const unitByAddress = new Map(units.map(unit => [unit.address, unit]))
+    const unitByAddress = new Map(units.map((unit) => [unit.address, unit]))
     expect(unitByAddress.get('ldb/actors/1/skillName')?.context).toBe('actors.skill_name')
     expect(unitByAddress.get('ldb/skills/3/usingMessage1')?.context).toBe('skills.using_message1')
     expect(unitByAddress.get('ldb/terms/victory')?.context).toBe('terms.victory')
     expect(unitByAddress.get('ldb/terms/innAGreeting1')?.context).toBe('terms.inn_a_greeting_1')
     expect(unitByAddress.get('ldb/commonevents/2/commands/0')?.catalog).toBe('common')
     expect(unitByAddress.get('ldb/troops/4/pages/1/commands/0')?.catalog).toBe('battle')
-    expect(units.every(unit => unit.fileName === 'RPG_RT.ldb')).toBe(true)
+    expect(units.every((unit) => unit.fileName === 'RPG_RT.ldb')).toBe(true)
   })
 })
 
@@ -199,16 +193,10 @@ describe('map tree units', () => {
         id,
         name,
         type,
-      } as never)
-    treeMap.maps = [
-      mapInfo(0, 'Game', 0),
-      mapInfo(1, 'Stadt', 1),
-      mapInfo(2, 'Zone', 2),
-    ]
+      }) as never
+    treeMap.maps = [mapInfo(0, 'Game', 0), mapInfo(1, 'Stadt', 1), mapInfo(2, 'Zone', 2)]
     const units = collectTreeMapUnits(treeMap, 'RPG_RT.lmt')
-    expect(units.map(unit => [unit.address, unit.source])).toEqual([
-      ['lmt/maps/1/name', 'Stadt'],
-    ])
+    expect(units.map((unit) => [unit.address, unit.source])).toEqual([['lmt/maps/1/name', 'Stadt']])
   })
 })
 
@@ -231,100 +219,109 @@ describe('injection planning', () => {
   }
 
   it('pairs dump units to collected units and validates them', () => {
-    const plan = planInjection([
-      collectedUnit('ldb/actors/1/name', 'Käthe'),
-      collectedUnit('ldb/terms/victory', 'Sieg!'),
-    ], [
-      {
-        address: 'ldb/actors/1/name',
-        source: 'Käthe',
-        translation: 'Kate',
-        info: [],
-      },
-      {
-        address: 'ldb/terms/victory',
-        source: 'Sieg!',
-        translation: '',
-        info: [],
-      },
-      {
-        address: 'ldb/ghost/9/name',
-        source: 'x',
-        translation: 'y',
-        info: [],
-      },
-    ], context)
+    const plan = planInjection(
+      [collectedUnit('ldb/actors/1/name', 'Käthe'), collectedUnit('ldb/terms/victory', 'Sieg!')],
+      [
+        {
+          address: 'ldb/actors/1/name',
+          source: 'Käthe',
+          translation: 'Kate',
+          info: [],
+        },
+        {
+          address: 'ldb/terms/victory',
+          source: 'Sieg!',
+          translation: '',
+          info: [],
+        },
+        {
+          address: 'ldb/ghost/9/name',
+          source: 'x',
+          translation: 'y',
+          info: [],
+        },
+      ],
+      context,
+    )
     expect(plan.untranslatedCount).toBe(1)
-    expect(plan.applications.map(application => application.collectedUnit.address)).toEqual(['ldb/actors/1/name'])
+    expect(plan.applications.map((application) => application.collectedUnit.address)).toEqual([
+      'ldb/actors/1/name',
+    ])
     expect(plan.abortReasons).toEqual(['ldb/ghost/9/name: no such unit in the game'])
   })
 
   it('rejects a magic page-manipulation token', () => {
-    const plan = planInjection([
-      collectedUnit('ldb/actors/1/name', 'Käthe'),
-    ], [
-      {
-        address: 'ldb/actors/1/name',
-        source: 'Käthe',
-        translation: 'Kate<easyrpg:new_page>',
-        info: [],
-      },
-    ], context)
+    const plan = planInjection(
+      [collectedUnit('ldb/actors/1/name', 'Käthe')],
+      [
+        {
+          address: 'ldb/actors/1/name',
+          source: 'Käthe',
+          translation: 'Kate<easyrpg:new_page>',
+          info: [],
+        },
+      ],
+      context,
+    )
     expect(plan.applications).toEqual([])
     expect(plan.abortReasons).toHaveLength(1)
     expect(plan.abortReasons[0]).toMatch(/page-manipulation/)
   })
 
   it('collects every abort reason instead of stopping at the first', () => {
-    const plan = planInjection([
-      collectedUnit('ldb/actors/1/name', 'Käthe'),
-    ], [
-      {
-        address: 'ldb/actors/1/name',
-        source: 'Käthe',
-        translation: 'Kate\nII',
-        info: [],
-      },
-      {
-        address: 'ldb/missing',
-        source: 'x',
-        translation: 'y',
-        info: [],
-      },
-    ], context)
+    const plan = planInjection(
+      [collectedUnit('ldb/actors/1/name', 'Käthe')],
+      [
+        {
+          address: 'ldb/actors/1/name',
+          source: 'Käthe',
+          translation: 'Kate\nII',
+          info: [],
+        },
+        {
+          address: 'ldb/missing',
+          source: 'x',
+          translation: 'y',
+          info: [],
+        },
+      ],
+      context,
+    )
     expect(plan.applications).toEqual([])
     expect(plan.abortReasons).toHaveLength(2)
   })
 
   it('warns about a drifted source but applies via the address', () => {
-    const plan = planInjection([
-      collectedUnit('ldb/actors/1/name', 'Käthe'),
-    ], [
-      {
-        address: 'ldb/actors/1/name',
-        source: 'Somebody',
-        translation: 'Kate',
-        info: [],
-      },
-    ], context)
+    const plan = planInjection(
+      [collectedUnit('ldb/actors/1/name', 'Käthe')],
+      [
+        {
+          address: 'ldb/actors/1/name',
+          source: 'Somebody',
+          translation: 'Kate',
+          info: [],
+        },
+      ],
+      context,
+    )
     expect(plan.abortReasons).toEqual([])
-    expect(plan.warnings).toEqual([
-      expect.stringContaining('source text differs'),
-    ])
+    expect(plan.warnings).toEqual([expect.stringContaining('source text differs')])
     expect(plan.applications).toHaveLength(1)
   })
 
   it('rejects a translation that drops or adds control codes', () => {
-    const plan = planInjection([
-      collectedUnit('ldb/actors/1/name', String.raw`\c[3]Käthe\n[1]`),
-    ], [
-      {
-        address: 'ldb/actors/1/name',
-        source: String.raw`\c[3]Käthe\n[1]`,
-        translation: String.raw`\c[4]Kate`,
-        info: [],
-      },
-    ], context)
+    const plan = planInjection(
+      [collectedUnit('ldb/actors/1/name', String.raw`\c[3]Käthe\n[1]`)],
+      [
+        {
+          address: 'ldb/actors/1/name',
+          source: String.raw`\c[3]Käthe\n[1]`,
+          translation: String.raw`\c[4]Kate`,
+          info: [],
+        },
+      ],
+      context,
+    )
     expect(plan.applications).toEqual([])
     expect(plan.abortReasons).toEqual([
       expect.stringMatching(String.raw`missing \\c\[3\] \\n\[1\], added \\c\[4\]`),
@@ -332,16 +329,18 @@ describe('injection planning', () => {
   })
 
   it('accepts reordered control codes', () => {
-    const plan = planInjection([
-      collectedUnit('ldb/actors/1/name', String.raw`\c[3]Käthe \n[1]`),
-    ], [
-      {
-        address: 'ldb/actors/1/name',
-        source: String.raw`\c[3]Käthe \n[1]`,
-        translation: String.raw`\n[1] de \c[3]Kate`,
-        info: [],
-      },
-    ], context)
+    const plan = planInjection(
+      [collectedUnit('ldb/actors/1/name', String.raw`\c[3]Käthe \n[1]`)],
+      [
+        {
+          address: 'ldb/actors/1/name',
+          source: String.raw`\c[3]Käthe \n[1]`,
+          translation: String.raw`\n[1] de \c[3]Kate`,
+          info: [],
+        },
+      ],
+      context,
+    )
     expect(plan.abortReasons).toEqual([])
     expect(plan.applications).toHaveLength(1)
   })

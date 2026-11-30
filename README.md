@@ -13,22 +13,22 @@ Turn RPG Maker 2000/2003 games into diffable JSON and back – byte for byte, in
 
 </div>
 
-RPG Maker 2000/2003 games – *Yume Nikki*, *OFF*, *Ib*, and thousands of freeware classics – store everything in the binary LCF format: maps (`Map0001.lmu`), the database (`RPG_RT.ldb`), the map tree (`RPG_RT.lmt`), and save files (`Save01.lsd`). The only production-grade implementation has been [EasyRPG's liblcf](https://github.com/EasyRPG/liblcf) – C++, a native build toolchain between you and the data, and XML as the only text output. rpgrt reimplements the format in isomorphic TypeScript (`Uint8Array` core, browser-safe, no native builds): LCF in, typed records or diffable JSON out, and the *same bytes* back.
+RPG Maker 2000/2003 games – _Yume Nikki_, _OFF_, _Ib_, and thousands of freeware classics – store everything in the binary LCF format: maps (`Map0001.lmu`), the database (`RPG_RT.ldb`), the map tree (`RPG_RT.lmt`), and save files (`Save01.lsd`). The only production-grade implementation has been [EasyRPG's liblcf](https://github.com/EasyRPG/liblcf) – C++, a native build toolchain between you and the data, and XML as the only text output. rpgrt reimplements the format in isomorphic TypeScript (`Uint8Array` core, browser-safe, no native builds): LCF in, typed records or diffable JSON out, and the _same bytes_ back.
 
 It is built for translation work – including the step no open tool covers: writing translations back. [lcftrans](https://easyrpg.org/player/guide/game_translation/) extracts to PO, but those catalogs are only loaded at runtime by EasyRPG Player – the game files themselves stay untranslated. rpgrt closes the loop: `extract` pulls messages, choices, hero names, and database strings into a JSON dump or lcftrans-compatible PO catalogs, and `inject` writes the translated dump into the actual `.lmu`/`.ldb`/`.lmt` files.
 
 ## When to Use
 
-| I want to… | Run |
-| --- | --- |
-| Turn an LCF file into readable, diffable JSON | `convert Map0001.lmu` |
-| Turn edited JSON back into a game file | `convert Map0001.lmu.json` |
-| Inspect or edit a save file | `convert Save01.lsd` |
-| Dump the translatable text of a game | `extract ./game` |
-| Get one dump per game file instead of one big one | `extract --split` |
-| Translate with Poedit/Weblate or lcftrans tooling | `extract --po` |
-| Write my translated dump back into the game | `inject ./game strings.json` (JSON or PO) |
-| Fix a wrong engine or encoding guess | `--engine 2k3`, `--encoding 932` |
+| I want to…                                        | Run                                       |
+| ------------------------------------------------- | ----------------------------------------- |
+| Turn an LCF file into readable, diffable JSON     | `convert Map0001.lmu`                     |
+| Turn edited JSON back into a game file            | `convert Map0001.lmu.json`                |
+| Inspect or edit a save file                       | `convert Save01.lsd`                      |
+| Dump the translatable text of a game              | `extract ./game`                          |
+| Get one dump per game file instead of one big one | `extract --split`                         |
+| Translate with Poedit/Weblate or lcftrans tooling | `extract --po`                            |
+| Write my translated dump back into the game       | `inject ./game strings.json` (JSON or PO) |
+| Fix a wrong engine or encoding guess              | `--engine 2k3`, `--encoding 932`          |
 
 ## Installation
 
@@ -154,7 +154,7 @@ LCF stores text in a legacy codepage with no marker in the file: Japanese games 
 
 ## Safety & Limits
 
-**Round trips are byte-identical.** Decoding and re-encoding an untouched file as RPG_RT or EasyRPG wrote it reproduces it byte for byte, verified against a corpus of real 2k/2k3 games, so a diff between source and converted game shows *your* edits, nothing else. The wire-format details and the few deliberate divergences from liblcf live in [docs/serialization.md](./docs/serialization.md). JSON's number model adds one limit: a save-file double holding NaN, ±Infinity, or −0.0 survives the binary round trip, but JSON cannot carry it – converting such a save to JSON loses the value, and `convert` reports the file as not byte-identical up front.
+**Round trips are byte-identical.** Decoding and re-encoding an untouched file as RPG_RT or EasyRPG wrote it reproduces it byte for byte, verified against a corpus of real 2k/2k3 games, so a diff between source and converted game shows _your_ edits, nothing else. The wire-format details and the few deliberate divergences from liblcf live in [docs/serialization.md](./docs/serialization.md). JSON's number model adds one limit: a save-file double holding NaN, ±Infinity, or −0.0 survives the binary round trip, but JSON cannot carry it – converting such a save to JSON loses the value, and `convert` reports the file as not byte-identical up front.
 
 **`inject` is all-or-nothing.** Every translation is validated in memory first – unknown addresses, wrong line counts, changed control codes, characters the game's encoding cannot represent. One failure means nothing is written, with the reasons listed. The one soft case is source text that drifted since extraction (stale dump): `inject` warns and applies the translation anyway – re-extract and merge if that is unexpected. The writes themselves are staged beside their targets and renamed into place, so no game file is ever half-written; a crash between renames can still leave a mix of updated and original files, with each original preserved as `<file>.rpgrt-bak`.
 

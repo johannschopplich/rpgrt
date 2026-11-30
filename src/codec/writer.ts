@@ -5,11 +5,9 @@ export class ByteWriter {
 
   private reserve(extraByteCount: number): void {
     const required = this.byteLength + extraByteCount
-    if (required <= this.buffer.length)
-      return
+    if (required <= this.buffer.length) return
     let capacity = this.buffer.length * 2
-    while (capacity < required)
-      capacity *= 2
+    while (capacity < required) capacity *= 2
     const grown = new Uint8Array(capacity)
     grown.set(this.buffer.subarray(0, this.byteLength))
     this.buffer = grown
@@ -28,17 +26,17 @@ export class ByteWriter {
 
   writeInt16(value: number): void {
     this.reserve(2)
-    this.buffer[this.byteLength++] = value & 0xFF
-    this.buffer[this.byteLength++] = (value >> 8) & 0xFF
+    this.buffer[this.byteLength++] = value & 0xff
+    this.buffer[this.byteLength++] = (value >> 8) & 0xff
   }
 
   /** Writes a 4-byte little-endian word; two's complement covers Int32 and UInt32 alike. */
   writeUint32(value: number): void {
     this.reserve(4)
-    this.buffer[this.byteLength++] = value & 0xFF
-    this.buffer[this.byteLength++] = (value >> 8) & 0xFF
-    this.buffer[this.byteLength++] = (value >> 16) & 0xFF
-    this.buffer[this.byteLength++] = (value >> 24) & 0xFF
+    this.buffer[this.byteLength++] = value & 0xff
+    this.buffer[this.byteLength++] = (value >> 8) & 0xff
+    this.buffer[this.byteLength++] = (value >> 16) & 0xff
+    this.buffer[this.byteLength++] = (value >> 24) & 0xff
   }
 
   writeDouble(value: number): void {
@@ -65,8 +63,7 @@ export class ByteWriter {
       groups.push(remaining % 0x80)
       remaining = Math.floor(remaining / 0x80)
     }
-    for (let index = groups.length - 1; index >= 1; index--)
-      this.writeByte(groups[index]! | 0x80)
+    for (let index = groups.length - 1; index >= 1; index--) this.writeByte(groups[index]! | 0x80)
     this.writeByte(groups[0]!)
   }
 

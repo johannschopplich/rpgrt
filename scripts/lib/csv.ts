@@ -12,31 +12,24 @@ export function parseCsv(text: string): string[][] {
         if (text[index + 1] === '"') {
           cell += '"'
           index++
-        }
-        else {
+        } else {
           isInsideQuotes = false
         }
-      }
-      else {
+      } else {
         cell += character
       }
-    }
-    else if (character === '"') {
+    } else if (character === '"') {
       isInsideQuotes = true
-    }
-    else if (character === ',') {
+    } else if (character === ',') {
       row.push(cell)
       cell = ''
-    }
-    else if (character === '\n' || character === '\r') {
-      if (character === '\r' && text[index + 1] === '\n')
-        index++
+    } else if (character === '\n' || character === '\r') {
+      if (character === '\r' && text[index + 1] === '\n') index++
       row.push(cell)
       cell = ''
       rows.push(row)
       row = []
-    }
-    else {
+    } else {
       cell += character
     }
   }

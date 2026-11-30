@@ -23,9 +23,7 @@ afterEach(() => {
 
 function mapUnitWithEventName(name: string): MapUnit {
   const mapUnit = defaultRecord('MapUnit', '2k3') as unknown as MapUnit
-  mapUnit.events = [
-    { id: 1, name, x: 0, y: 0, pages: [] },
-  ]
+  mapUnit.events = [{ id: 1, name, x: 0, y: 0, pages: [] }]
   return mapUnit
 }
 
@@ -37,7 +35,10 @@ describe('convert lcf → json → lcf', () => {
     const mapPath = join(directory, 'Map0001.lmu')
     const sourceBytes = encodeMapUnit(mapUnitWithEventName('Käse'), options)
     writeFileSync(mapPath, sourceBytes)
-    writeFileSync(join(directory, 'RPG_RT.ldb'), encodeDatabase(defaultRecord('Database', '2k3') as unknown as Database, options))
+    writeFileSync(
+      join(directory, 'RPG_RT.ldb'),
+      encodeDatabase(defaultRecord('Database', '2k3') as unknown as Database, options),
+    )
     writeFileSync(join(directory, 'RPG_RT.ini'), '[EasyRPG]\nEncoding=1252\n')
 
     const toJson = convertFile(mapPath)
@@ -55,7 +56,11 @@ describe('convert lcf → json → lcf', () => {
 
     rmSync(mapPath)
     const toLcf = convertFile(toJson.outputPath)
-    expect(toLcf).toMatchObject({ outputPath: mapPath, engineSource: 'envelope', encodingSource: 'envelope' })
+    expect(toLcf).toMatchObject({
+      outputPath: mapPath,
+      engineSource: 'envelope',
+      encodingSource: 'envelope',
+    })
     expect(new Uint8Array(readFileSync(mapPath))).toEqual(sourceBytes)
   })
 
@@ -70,7 +75,10 @@ describe('convert lcf → json → lcf', () => {
     } as unknown as Save['partyLocation']
     const sourceBytes = encodeSave(save, options)
     writeFileSync(savePath, sourceBytes)
-    writeFileSync(join(directory, 'RPG_RT.ldb'), encodeDatabase(defaultRecord('Database', '2k3') as unknown as Database, options))
+    writeFileSync(
+      join(directory, 'RPG_RT.ldb'),
+      encodeDatabase(defaultRecord('Database', '2k3') as unknown as Database, options),
+    )
 
     const toJson = convertFile(savePath)
     expect(toJson).toMatchObject({
@@ -92,7 +100,9 @@ describe('convert lcf → json → lcf', () => {
   it('identifies a lone 2k map by re-encoding', () => {
     const directory = createGameDirectory()
     const mapPath = join(directory, 'Map0001.lmu')
-    const sourceBytes = encodeMapUnit(defaultRecord('MapUnit', '2k') as unknown as MapUnit, { engine: '2k' })
+    const sourceBytes = encodeMapUnit(defaultRecord('MapUnit', '2k') as unknown as MapUnit, {
+      engine: '2k',
+    })
     writeFileSync(mapPath, sourceBytes)
 
     const toJson = convertFile(mapPath)
@@ -142,27 +152,42 @@ describe('convert lcf → json → lcf', () => {
     const mapPath = join(directory, 'Map0001.lmu')
     // 0x81 0x20 is invalid Shift_JIS, so it decodes to U+FFFD.
     writeFileSync(mapPath, encodeMapUnit(mapUnitWithEventName('\x81\x20'), { engine: '2k3' }))
-    expect(convertFile(mapPath, { engine: '2k3', encoding: 'cp932' })).toMatchObject({ isByteIdentical: false })
+    expect(convertFile(mapPath, { engine: '2k3', encoding: 'cp932' })).toMatchObject({
+      isByteIdentical: false,
+    })
   })
 
   it('honors --engine and --encoding overrides over the envelope', () => {
     const directory = createGameDirectory()
     const mapPath = join(directory, 'Map0001.lmu')
-    writeFileSync(mapPath, encodeMapUnit(defaultRecord('MapUnit', '2k') as unknown as MapUnit, { engine: '2k' }))
+    writeFileSync(
+      mapPath,
+      encodeMapUnit(defaultRecord('MapUnit', '2k') as unknown as MapUnit, { engine: '2k' }),
+    )
     const toJson = convertFile(mapPath, { engine: '2k', encoding: 'cp932' })
-    expect(toJson).toMatchObject({ engineSource: 'flag', encoding: 'cp932', encodingSource: 'flag' })
+    expect(toJson).toMatchObject({
+      engineSource: 'flag',
+      encoding: 'cp932',
+      encodingSource: 'flag',
+    })
     const toLcf = convertFile(toJson.outputPath, {
       engine: '2k',
       encoding: 'windows-1252',
       output: join(directory, 'rebuilt.lmu'),
     })
-    expect(toLcf).toMatchObject({ engineSource: 'flag', encoding: 'cp1252', encodingSource: 'flag' })
+    expect(toLcf).toMatchObject({
+      engineSource: 'flag',
+      encoding: 'cp1252',
+      encodingSource: 'flag',
+    })
   })
 })
 
 describe('engine detection from the database', () => {
   it.each(['2k', '2k3'] as const)('scans a %s database', (engine) => {
-    const bytes = encodeDatabase(defaultRecord('Database', engine) as unknown as Database, { engine })
+    const bytes = encodeDatabase(defaultRecord('Database', engine) as unknown as Database, {
+      engine,
+    })
     expect(scanDatabaseEngine(bytes)).toBe(engine)
   })
 

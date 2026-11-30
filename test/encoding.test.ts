@@ -1,6 +1,11 @@
 import { describe, expect, it } from 'vitest'
 import { collectStringBytes } from '../src/codec/detection-sample.ts'
-import { canonicalEncodingName, createTranscoder, detectEncoding, encodingFromIni } from '../src/encoding.ts'
+import {
+  canonicalEncodingName,
+  createTranscoder,
+  detectEncoding,
+  encodingFromIni,
+} from '../src/encoding.ts'
 import { latin1Transcoder, LcfError } from '../src/index.ts'
 
 describe('createTranscoder', () => {
@@ -8,7 +13,7 @@ describe('createTranscoder', () => {
     const transcoder = createTranscoder('windows-1252')
     const text = 'Käse – Straße'
     expect(transcoder.decode(transcoder.encode(text))).toBe(text)
-    expect(transcoder.encode('ä')[0]).toBe(0xE4)
+    expect(transcoder.encode('ä')[0]).toBe(0xe4)
   })
 
   it('round-trips shift_jis text', () => {
@@ -27,16 +32,16 @@ describe('createTranscoder', () => {
   })
 
   it('names a character outside the BMP whole in the error', () => {
-    expect(() => createTranscoder('cp1252').encode('a😀')).toThrow('Character "😀" is not representable in cp1252')
+    expect(() => createTranscoder('cp1252').encode('a😀')).toThrow(
+      'Character "😀" is not representable in cp1252',
+    )
   })
 
   it('round-trips every byte value through a single-byte encoding', () => {
     const allBytes = Uint8Array.from({ length: 256 }, (_, index) => index)
     for (const encoding of ['windows-1252', 'ISO-8859-2', 'cp1250']) {
       const transcoder = createTranscoder(encoding)
-      expect([
-        ...transcoder.encode(transcoder.decode(allBytes)),
-      ], encoding).toEqual([...allBytes])
+      expect([...transcoder.encode(transcoder.decode(allBytes))], encoding).toEqual([...allBytes])
     }
   })
 })
@@ -87,7 +92,9 @@ describe('detectEncoding', () => {
   })
 
   it('rejects cp932 for a Shift_JIS sample with an invalid trailing sequence', () => {
-    const japaneseBytes = createTranscoder('Shift_JIS').encode('勇者は旅立った。魔王の城は北にある。伝説の剣を探せ。'.repeat(4))
+    const japaneseBytes = createTranscoder('Shift_JIS').encode(
+      '勇者は旅立った。魔王の城は北にある。伝説の剣を探せ。'.repeat(4),
+    )
     const bytes = Uint8Array.of(...japaneseBytes, 0x81, 0x20)
     expect(detectEncoding(bytes)).not.toBe('cp932')
   })
@@ -103,20 +110,18 @@ describe('collectStringBytes', () => {
     const record = {
       name: latin1Transcoder.decode(createTranscoder('windows-1252').encode('Käse')),
       nested: { title: 'Öl' },
-      list: [
-        { text: 'ab' },
-      ],
+      list: [{ text: 'ab' }],
       count: 7,
       _unknown: [
         {
           id: 1,
-          bytes: new Uint8Array([0xFF]),
+          bytes: new Uint8Array([0xff]),
         },
       ],
     }
     const bytes = collectStringBytes(record)
     expect(latin1Transcoder.decode(bytes)).toContain('ab\n')
-    expect(bytes).toContain(0xE4)
-    expect(bytes).not.toContain(0xFF)
+    expect(bytes).toContain(0xe4)
+    expect(bytes).not.toContain(0xff)
   })
 })

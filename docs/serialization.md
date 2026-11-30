@@ -8,17 +8,17 @@ Source: EasyRPG/liblcf @ [666e6c0](https://github.com/EasyRPG/liblcf/tree/666e6c
 
 From `src/reader_lcf.cpp` / `src/writer_lcf.cpp`:
 
-| Primitive | Read | Write | Notes |
-|---|---|---|---|
-| **BER varint (`ReadInt`/`WriteInt`)** | `reader_lcf.cpp:86-105` | `writer_lcf.cpp:50-55` | 7 bits/byte, big-endian groups, high bit (0x80) = "more bytes follow". Max 5 bytes (32-bit). Reader aborts after 6 loops → returns 0. Empty stream → 0. |
-| `int32_t` (Int32) | BER via `ReadInt` (`reader_struct.h:250`) | BER (`reader_struct.h:267`) | **scalar Int32 is BER varint**, not fixed-width. |
-| `bool` (Boolean) | `ref = ReadInt() > 0` (`reader_lcf.cpp:59-62`) | 1 byte `0` or `1` (`writer_lcf.cpp:69-72`) | Reads a BER int, truthy if >0. Chunk length is normally 1. |
-| `int8_t`/`uint8_t` (Int8/UInt8) | 1 raw byte (`reader_lcf.cpp:64-72`) | 1 raw byte | |
-| `int16_t` (Int16) | 2 bytes **raw little-endian** (`reader_lcf.cpp:74-78`) | 2 bytes LE | Used by `Ref<X:Int16>`. |
-| `uint32_t` (UInt32) | 4 bytes **raw little-endian** (`reader_lcf.cpp:80-84`) | 4 bytes LE | **NOT BER.** Distinct from Int32! |
-| `double` (Double) | 8 bytes **raw little-endian** (`reader_lcf.cpp:133-137`) | 8 bytes LE | |
-| `std::string` / `DBString` (String/DBString) | raw bytes, count = chunk length, then codepage→UTF-8 `Encode` (`reader_lcf.cpp:218-228`) | raw bytes, Decode UTF-8→codepage (`writer_lcf.cpp:119-131`) | No terminator, no escaping. Length is the byte count of the encoded (codepage) string. |
-| `DBBitArray` | `length` bytes, each byte → 1 bool (`reader_lcf.cpp:209-216`) | 1 byte per bool (`writer_lcf.cpp:133-137`) | 1 bool = 1 whole byte (NOT bit-packed – unlike Flags). |
+| Primitive                                    | Read                                                                                     | Write                                                       | Notes                                                                                                                                                   |
+| -------------------------------------------- | ---------------------------------------------------------------------------------------- | ----------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **BER varint (`ReadInt`/`WriteInt`)**        | `reader_lcf.cpp:86-105`                                                                  | `writer_lcf.cpp:50-55`                                      | 7 bits/byte, big-endian groups, high bit (0x80) = "more bytes follow". Max 5 bytes (32-bit). Reader aborts after 6 loops → returns 0. Empty stream → 0. |
+| `int32_t` (Int32)                            | BER via `ReadInt` (`reader_struct.h:250`)                                                | BER (`reader_struct.h:267`)                                 | **scalar Int32 is BER varint**, not fixed-width.                                                                                                        |
+| `bool` (Boolean)                             | `ref = ReadInt() > 0` (`reader_lcf.cpp:59-62`)                                           | 1 byte `0` or `1` (`writer_lcf.cpp:69-72`)                  | Reads a BER int, truthy if >0. Chunk length is normally 1.                                                                                              |
+| `int8_t`/`uint8_t` (Int8/UInt8)              | 1 raw byte (`reader_lcf.cpp:64-72`)                                                      | 1 raw byte                                                  |                                                                                                                                                         |
+| `int16_t` (Int16)                            | 2 bytes **raw little-endian** (`reader_lcf.cpp:74-78`)                                   | 2 bytes LE                                                  | Used by `Ref<X:Int16>`.                                                                                                                                 |
+| `uint32_t` (UInt32)                          | 4 bytes **raw little-endian** (`reader_lcf.cpp:80-84`)                                   | 4 bytes LE                                                  | **NOT BER.** Distinct from Int32!                                                                                                                       |
+| `double` (Double)                            | 8 bytes **raw little-endian** (`reader_lcf.cpp:133-137`)                                 | 8 bytes LE                                                  |                                                                                                                                                         |
+| `std::string` / `DBString` (String/DBString) | raw bytes, count = chunk length, then codepage→UTF-8 `Encode` (`reader_lcf.cpp:218-228`) | raw bytes, Decode UTF-8→codepage (`writer_lcf.cpp:119-131`) | No terminator, no escaping. Length is the byte count of the encoded (codepage) string.                                                                  |
+| `DBBitArray`                                 | `length` bytes, each byte → 1 bool (`reader_lcf.cpp:209-216`)                            | 1 byte per bool (`writer_lcf.cpp:133-137`)                  | 1 bool = 1 whole byte (NOT bit-packed – unlike Flags).                                                                                                  |
 
 There is **no `uint16_t` TypeCategory** and no BER for `uint32`/`int16`/`double`/`uint8`. Only `int32` (and `bool`, whose write side is a raw byte) touch BER among scalars.
 
@@ -31,6 +31,7 @@ There is **no `uint16_t` TypeCategory** and no BER for `uint32`/`int16`/`double`
 `generator/generate.py` `cpp_type()` (line 54) maps the CSV type string to a C++ type; `src/reader_struct.h` `TypeCategory<>` (lines 55-81) then routes it to one of 5 categories: `Primitive, Struct, Flags, RawStruct, Void`. `lcf_type()` (generate.py:42) additionally tags size/count/version/empty fields.
 
 ### Primitive Scalars
+
 - `Int32`, `Enum<X>` (=int32), `Ref<X>` (=int32) → **BER varint**.
 - `UInt32` → 4-byte LE raw.
 - `Int8`, `UInt8` → 1 byte. `Boolean` → BER read / 1-byte write. `Double` → 8-byte LE.
@@ -40,30 +41,38 @@ There is **no `uint16_t` TypeCategory** and no BER for `uint32`/`int16`/`double`
 - Write: emitted as `[BER id][BER byte-length][payload]`. `LcfSize` gives the byte length (`IntSize(v)` for BER int32, `sizeof` for fixed, `Decode(str).size()` for strings).
 
 ### Primitive Vectors – Count Derived From Chunk Length, Elements Fixed-Width
+
 `Primitive<std::vector<T>>` (`reader_struct.h:218-243`) calls `stream.Read(vec, length)`:
+
 - `Vector<UInt8>` / `Vector<Boolean>`: 1 byte each, count = length (`reader_lcf.cpp:140-159`). Bool: `val > 0`.
 - `Vector<Int16>`: 2-byte LE each, count = length/2 (`reader_lcf.cpp:161-175`). Trailing odd byte → skip + push 0 (rpgrt diverges – §11).
 - `Vector<Int32>` / `Vector<UInt32>` / `Vector<Ref<...:Int32>>` / `Vector<Ref<Map>>`: **4-byte LE raw each**, count = length/4 (`reader_lcf.cpp:177-207`). **NOT BER** – this is the #1 gotcha: scalar Int32 is BER but Vector<Int32> elements are fixed 4-byte LE.
 - Write: `LcfWriter::Write(vector)` writes elements back-to-back (`writer_lcf.cpp:80-117`); chunk byte-length = `sizeof(elem)*count`.
 
 ### `DBBitArray` (Bit Array, but 1 Byte per Bit)
+
 Read `length` bytes → `length` bools (`reader_struct.h:310`, `reader_lcf.cpp:209`). Byte-length = `.size()`.
 
 ### Struct Fields (Category::Struct) – Nested Chunk Stream
+
 Any bare struct name (`Sound`, `Music`, `System`, `Terms`, `BattleCommands`, `MoveRoute`, `EventPageCondition`, `Start`, `TroopPageCondition`, ...) → `Struct<T>::ReadLcf` (`reader_struct_impl.h:61-95`). **The outer chunk's declared length is ignored**; the reader consumes nested `[id][len][payload]...` chunks until it hits an ID byte `0x00` (or EOF; rpgrt diverges – §11). Write: `Struct<T>::WriteLcf` emits fields then a terminating `0x00` (`reader_struct_impl.h:111-139`).
 
 ### `Array<Struct>` / `Vector<EventCommand|MoveCommand>` / ID-Indexed Arrays
+
 See §2 (Array framing) and §3 (raw command vectors).
 
 ### `Array<Struct:Ref<X>>` (e.g. `Array<BattlerAnimationItemSkill:Ref<Actor>>`)
+
 `cpp_type` = `std::vector<BattlerAnimationItemSkill>` (generate.py:68). Wire layout is **identical to `Array<Struct>`** – the `:Ref<Actor>` only annotates that the element's ID field semantically references an Actor. No wire difference.
 
 ### `Count<Vector<T>>` and Size Rows (`Size Field? = t`) → See §4
 
 ### `DatabaseVersion` (0x1A) and `EmptyBlock` (0x1B/0x1C/0x1F)
+
 `DatabaseVersionField` (`reader_struct.h:435-455`): value is a BER int32. LcfSize returns 0 when version==0 (chunk omitted). In a 2k3 DB it is always written; in 2k only if ≠ 0. In the wild, RPG_RT 2000 v1.61+ writes the chunk with an explicit one-byte BER `0` payload; liblcf reads that as version 0 and then omits the chunk on rewrite – rpgrt preserves the bytes instead (§11). `EmptyField` (`reader_struct.h:461-480`, Category::Void): read = no-op, write = `[id][0x00]` (zero-length chunk) – only when `present_if_default=1` (all EmptyBlocks) and, being `is2k3=1`, only in 2k3 files.
 
 ### `DBArray<Int32>`
+
 Only appears as `EventCommand.parameters` (fields.csv:1025) – never a standalone chunk field. Handled inside the EventCommand raw struct (§3). No `TypeCategory` for it.
 
 ### `*_Flags` (Category::Flags) → See §5
@@ -87,10 +96,13 @@ Only appears as `EventCommand.parameters` (fields.csv:1025) – never a standalo
 `RawStruct<T>` types (`reader_struct.h:60-66`): `Equipment, EventCommand, MoveCommand, Parameters, TreeMap, Rect` (+`DBString` which is treated as Primitive in practice). These have **empty Index columns** in structs/fields.csv and serialize as bare fields.
 
 ### EventCommand (`src/ldb_eventcommand.cpp:39-79`)
+
 Wire layout of ONE command:
+
 ```
 [BER code][BER indent][BER strlen][strlen codepage bytes][BER param-count][BER param]*param-count
 ```
+
 - `code`, `indent` = BER int32. If `code == 0` on read, nothing else is read (sentinel).
 - string: BER length prefix + raw codepage bytes (encoded length).
 - parameters: BER count, then each param as BER int32 (stored into `DBArray<int32>`).
@@ -98,7 +110,9 @@ Wire layout of ONE command:
 **`Vector<EventCommand>`** (`ldb_eventcommand.cpp:146-206`): NO count/size in the vector itself; commands are read until `Peek()==0`, then **4 bytes `0x00` are skipped** as the terminator (rpgrt diverges – §11). Write: all commands, then `4 × WriteInt(0)` (4 zero bytes) (`:191-197`). Note the wrapping chunk (e.g. EventPage 0x34) still has a normal BER length, AND there is a separate size chunk before it (§4). The 4-zero terminator is inside the payload.
 
 ### MoveCommand (`src/lmu_movecommand.cpp:37-59`)
+
 Wire layout of ONE command (variable by command_id):
+
 ```
 [BER command_id] then, switch on command_id:
   switch_on(32)/switch_off(33):        [BER parameter_a]
@@ -106,25 +120,32 @@ Wire layout of ONE command (variable by command_id):
   play_sound_effect(35):               [BER strlen][string bytes][BER a][BER b][BER c]
   (all others):                        nothing
 ```
+
 **`Vector<MoveCommand>`** (`:185-193`): NO terminator – read until `Tell() == startpos+length` (driven by the enclosing chunk length). Write: just concatenated commands (`:195-199`).
 
 ### Parameters (`src/ldb_parameters.cpp:28-49`)
+
 6 parallel `int16` arrays, each of `n = length/6` bytes → n/2 elements: `maxhp, maxsp, attack, defense, spirit, agility`, each as 2-byte LE ints, in that order, fully sequential. Byte-length = `maxhp.size() * 2 * 6`.
 
 ### Equipment (`src/ldb_equipment.cpp:29-59`)
+
 Exactly 10 bytes: 5 × int16 LE = `weapon_id, shield_id, armor_id, helmet_id, accessory_id`. If length ≠ 10, the whole chunk is skipped (rpgrt diverges – §11).
 
 ### Rect (`src/lmt_rect.cpp:28-46`)
+
 Exactly 16 bytes: 4 × **uint32 LE** = `l, t, r, b` (asserts length==16; rpgrt diverges – §11).
 
 ### TreeMap / LMT Top Level (`src/lmt_treemap.cpp:29-45`)
+
 `TreeMap` is a RawStruct read directly after the LMT header:
+
 ```
 Struct<MapInfo>::ReadLcf(maps)      // Array framing: [BER count]{[BER id][chunks][0x00]}*
 [BER tree_order-count][BER node]*   // tree_order list
 [BER active_node]
 Struct<Start>::ReadLcf(start)       // Start is a chunked struct: [chunks...][0x00]
 ```
+
 No outer terminator beyond Start's own `0x00`. `MapInfo` elements carry a BER ID and their own chunk streams (MapInfo has fields like a `Rect` sub-struct and an `Encounter` array).
 
 ---
@@ -181,16 +202,17 @@ Read: `ReadInt() > 0` – a BER int, true iff value > 0 (`reader_lcf.cpp:59-62`)
 
 Each file starts with a **BER length-prefixed magic string** (codepage-encoded, no terminator):
 
-| Format | Magic (len) | Top-level | Trailing |
-|---|---|---|---|
-| LDB | `LcfDataBase` (11) | `Struct<Database>` chunk stream | **NO 0x00 terminator** (ends at EOF) – `reader_struct_impl.h:97-109`; header check `ldb_reader.cpp:68-79` |
-| LMU | `LcfMapUnit` (10) | `Struct<Map>` chunk stream | ends with `0x00` (Map is a normal struct) – `lmu_reader.cpp:70-83` |
-| LMT | `LcfMapTree` (10) | `RawStruct<TreeMap>` | ends with `Start` struct's `0x00` – `lmt_reader.cpp:64-76` |
-| LSD | `LcfSaveData` (11) | `Struct<Save>` chunk stream | **NO 0x00 terminator** (same `conditional_zero_writer` carve-out as Database) – header check `lsd_reader.cpp:89-94` |
+| Format | Magic (len)        | Top-level                       | Trailing                                                                                                            |
+| ------ | ------------------ | ------------------------------- | ------------------------------------------------------------------------------------------------------------------- |
+| LDB    | `LcfDataBase` (11) | `Struct<Database>` chunk stream | **NO 0x00 terminator** (ends at EOF) – `reader_struct_impl.h:97-109`; header check `ldb_reader.cpp:68-79`           |
+| LMU    | `LcfMapUnit` (10)  | `Struct<Map>` chunk stream      | ends with `0x00` (Map is a normal struct) – `lmu_reader.cpp:70-83`                                                  |
+| LMT    | `LcfMapTree` (10)  | `RawStruct<TreeMap>`            | ends with `Start` struct's `0x00` – `lmt_reader.cpp:64-76`                                                          |
+| LSD    | `LcfSaveData` (11) | `Struct<Save>` chunk stream     | **NO 0x00 terminator** (same `conditional_zero_writer` carve-out as Database) – header check `lsd_reader.cpp:89-94` |
 
 Header write: `WriteInt(header.size()); Write(header)` (`ldb_reader.cpp:104-105`, `lmu_reader.cpp:98-99`, `lmt_reader.cpp:91-92`). Header length is validated by exact char count; content mismatch only warns. On write, liblcf restores the canonical magic unless `SaveOpt::ePreserveHeader` is set (`ldb_reader.cpp:98-103`, `lmu_reader.cpp:92-97`, `lmt_reader.cpp:85-90`). rpgrt validates the same way and preserves the non-canonical text (`_header`) for byte-identical write-back – except for saves, whose header liblcf hardcodes on write and rpgrt writes canonically too (§11).
 
 **Version/empty oddities (LDB Database, in ascending-ID order):**
+
 - `version` = `DatabaseVersion` @ 0x1A (§1). Present in 2k3 always; in 2k only if ≠0.
 - `commoneventD2/D3` = `EmptyBlock` @ 0x1B/0x1C, `classD1` @ 0x1F – 2k3-only zero-length chunks.
 - `battlecommands` @ 0x1D (`BattleCommands` struct), `classes` @ 0x1E, and `battleranimations` @ 0x20 are `is2k3=1` (2k3-only); the extension chunk `maniac_string_variables` @ 0x21 is not.
@@ -217,23 +239,23 @@ Grep of `reader_struct*.{h,cpp}`, `generate.py`, and the hand-written `*.cpp`:
 
 ## 11. Deliberate rpgrt Divergences From liblcf
 
-rpgrt's contract is byte fidelity for files as RPG_RT or EasyRPG wrote them. That produces two kinds of divergence: liblcf recovers *leniently* from malformed input (every such recovery is lossy – the result cannot round-trip byte-identically), and liblcf *itself* is lossy for a few wire forms that occur in real files. rpgrt throws where liblcf silently repairs, and preserves where liblcf silently drops.
+rpgrt's contract is byte fidelity for files as RPG_RT or EasyRPG wrote them. That produces two kinds of divergence: liblcf recovers _leniently_ from malformed input (every such recovery is lossy – the result cannot round-trip byte-identically), and liblcf _itself_ is lossy for a few wire forms that occur in real files. rpgrt throws where liblcf silently repairs, and preserves where liblcf silently drops.
 
 **Strict where liblcf repairs** – rpgrt throws an `LcfError`:
 
-| Malformed input | liblcf | rpgrt |
-|---|---|---|
-| `Vector<Int16>` chunk with an odd byte length | skips the byte, appends a synthesized `0` element (`reader_lcf.cpp:161-175`) | throws |
-| `Equipment` chunk with length ≠ 10 | warns, skips the chunk, keeps defaults (`ldb_equipment.cpp:31-44`) | throws |
-| Chunk field consuming fewer bytes than the declared length | re-seeks to `offset + length`, dropping the surplus bytes (`reader_struct_impl.h:82-89`) | throws |
-| Truncated file (chunk or payload runs past EOF) | partial reads / zero-filled values | throws |
-| `Parameters` payload not a multiple of 12 (6 series × int16) | integer division silently drops the remainder (`ldb_parameters.cpp:28-49`) | throws |
-| Trailing bytes after the top-level record's end | ignored | throws |
-| BER integer beyond 5 groups / 32 bits | aborts after 6 loops, returns 0 (`reader_lcf.cpp:86-105`) | throws (a separate wide reader covers the 2^35 string-vector gap markers) |
-| Event-command list not ending in four zero bytes | seeks four bytes past the first `0x00` unchecked (`ldb_eventcommand.cpp:157-160`) | throws |
-| Nested chunk stream whose payload ends without the `0x00` terminator | ignores the declared length and reads on until a `0x00` ID or EOF (`reader_struct_impl.h:67-70`) | throws |
-| ID `0x00` in the top-level chunk stream of a database or save | stops reading there (`reader_struct_impl.h:69-70`) | throws |
-| `Rect` chunk with length ≠ 16 | asserts; a release build reads 16 bytes regardless (`lmt_rect.cpp:29-34`) | throws |
+| Malformed input                                                      | liblcf                                                                                           | rpgrt                                                                     |
+| -------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------- |
+| `Vector<Int16>` chunk with an odd byte length                        | skips the byte, appends a synthesized `0` element (`reader_lcf.cpp:161-175`)                     | throws                                                                    |
+| `Equipment` chunk with length ≠ 10                                   | warns, skips the chunk, keeps defaults (`ldb_equipment.cpp:31-44`)                               | throws                                                                    |
+| Chunk field consuming fewer bytes than the declared length           | re-seeks to `offset + length`, dropping the surplus bytes (`reader_struct_impl.h:82-89`)         | throws                                                                    |
+| Truncated file (chunk or payload runs past EOF)                      | partial reads / zero-filled values                                                               | throws                                                                    |
+| `Parameters` payload not a multiple of 12 (6 series × int16)         | integer division silently drops the remainder (`ldb_parameters.cpp:28-49`)                       | throws                                                                    |
+| Trailing bytes after the top-level record's end                      | ignored                                                                                          | throws                                                                    |
+| BER integer beyond 5 groups / 32 bits                                | aborts after 6 loops, returns 0 (`reader_lcf.cpp:86-105`)                                        | throws (a separate wide reader covers the 2^35 string-vector gap markers) |
+| Event-command list not ending in four zero bytes                     | seeks four bytes past the first `0x00` unchecked (`ldb_eventcommand.cpp:157-160`)                | throws                                                                    |
+| Nested chunk stream whose payload ends without the `0x00` terminator | ignores the declared length and reads on until a `0x00` ID or EOF (`reader_struct_impl.h:67-70`) | throws                                                                    |
+| ID `0x00` in the top-level chunk stream of a database or save        | stops reading there (`reader_struct_impl.h:69-70`)                                               | throws                                                                    |
+| `Rect` chunk with length ≠ 16                                        | asserts; a release build reads 16 bytes regardless (`lmt_rect.cpp:29-34`)                        | throws                                                                    |
 
 A file rejected by one of these throws is corrupt by liblcf's own definition; rpgrt refuses to guess because any guess would be unverifiable against the original bytes.
 
@@ -241,9 +263,9 @@ The write side is strict too: rpgrt throws for an event command with code 0 (the
 
 **Faithful where liblcf is lossy** – real files carry these, and liblcf rewrites them differently than it read them:
 
-| Wire form | liblcf | rpgrt |
-|---|---|---|
-| Header magic with the right length but non-canonical content | warns; writes the canonical magic back unless `SaveOpt::ePreserveHeader` is set (`ldb_reader.cpp:98-103`) | warns via `onWarning`, preserves the text in `_header`, writes it back – except `.lsd`, whose header both write canonically |
-| `is2k3=1` chunk in a 2k file (e.g. `save_count_2k3e` 0x5A in TestGame-2000 maps) | reads it, drops it on write (`reader_struct_impl.h:119-121`) | writes it back whenever it holds a non-default value |
-| Explicit one-byte `0` payload in the Database `version` chunk of a 2k file (RPG_RT 2000 v1.61+) | reads version 0, omits the chunk on write | preserves the chunk bytes verbatim via `_unknown` |
-| Chunk IDs absent from the field tables | dropped | preserved verbatim via `_unknown`, re-emitted just before the known chunk that followed it (`beforeId`) – field IDs are not globally ascending (§8), so the numeric ID alone cannot place a chunk |
+| Wire form                                                                                       | liblcf                                                                                                    | rpgrt                                                                                                                                                                                             |
+| ----------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Header magic with the right length but non-canonical content                                    | warns; writes the canonical magic back unless `SaveOpt::ePreserveHeader` is set (`ldb_reader.cpp:98-103`) | warns via `onWarning`, preserves the text in `_header`, writes it back – except `.lsd`, whose header both write canonically                                                                       |
+| `is2k3=1` chunk in a 2k file (e.g. `save_count_2k3e` 0x5A in TestGame-2000 maps)                | reads it, drops it on write (`reader_struct_impl.h:119-121`)                                              | writes it back whenever it holds a non-default value                                                                                                                                              |
+| Explicit one-byte `0` payload in the Database `version` chunk of a 2k file (RPG_RT 2000 v1.61+) | reads version 0, omits the chunk on write                                                                 | preserves the chunk bytes verbatim via `_unknown`                                                                                                                                                 |
+| Chunk IDs absent from the field tables                                                          | dropped                                                                                                   | preserved verbatim via `_unknown`, re-emitted just before the known chunk that followed it (`beforeId`) – field IDs are not globally ascending (§8), so the numeric ID alone cannot place a chunk |

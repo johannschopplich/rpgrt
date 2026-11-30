@@ -13,13 +13,11 @@ export class LcfError extends Error {
   constructor(message: string, context: LcfErrorContext = {}) {
     const location = [
       context.path,
-      context.offset === undefined
-        ? undefined
-        : `byte ${context.offset}`,
-    ].filter(part => part !== undefined).join(', ')
-    super(location === ''
-      ? message
-      : `${message} (${location})`)
+      context.offset === undefined ? undefined : `byte ${context.offset}`,
+    ]
+      .filter((part) => part !== undefined)
+      .join(', ')
+    super(location === '' ? message : `${message} (${location})`)
     this.name = 'LcfError'
     this.rawMessage = message
     this.path = context.path
@@ -31,8 +29,7 @@ export class LcfError extends Error {
 export function inPath<T>(path: string, run: () => T): T {
   try {
     return run()
-  }
-  catch (error) {
+  } catch (error) {
     if (error instanceof LcfError && error.path === undefined)
       throw new LcfError(error.rawMessage, { path, offset: error.offset })
     throw error

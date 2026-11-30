@@ -1,5 +1,11 @@
 import type { Database, MapUnit, Save, TreeMap } from '../../src/index.ts'
-import { defaultRecord, encodeDatabase, encodeMapUnit, encodeSave, encodeTreeMap } from '../../src/index.ts'
+import {
+  defaultRecord,
+  encodeDatabase,
+  encodeMapUnit,
+  encodeSave,
+  encodeTreeMap,
+} from '../../src/index.ts'
 
 // Self-authored fixture builders – the committed binaries in this directory
 // are their output. Regenerate with `pnpm run make-fixtures` after a change.
@@ -57,8 +63,12 @@ function minimalDatabase2k3(): Uint8Array {
 
 function villageMap(): Uint8Array {
   const mapUnit = defaultRecord('MapUnit', '2k') as unknown as MapUnit
-  const command = (code: number, indent: number, string: string, parameters: number[] = []): MapUnit['events'][0]['pages'][0]['eventCommands'][0] =>
-    ({ code, indent, string, parameters })
+  const command = (
+    code: number,
+    indent: number,
+    string: string,
+    parameters: number[] = [],
+  ): MapUnit['events'][0]['pages'][0]['eventCommands'][0] => ({ code, indent, string, parameters })
   const page = {
     ...defaultRecord('EventPage', '2k'),
     id: 1,
@@ -86,19 +96,20 @@ function villageMap(): Uint8Array {
 
 function worldTreeMap(): Uint8Array {
   const treeMap = defaultRecord('TreeMap', '2k') as unknown as TreeMap
-  const mapInfo = (id: number, name: string, type: number, parentMapId: number): TreeMap['maps'][0] =>
+  const mapInfo = (
+    id: number,
+    name: string,
+    type: number,
+    parentMapId: number,
+  ): TreeMap['maps'][0] =>
     ({
       ...defaultRecord('MapInfo', '2k'),
       id,
       name,
       type,
       parentMap: parentMapId,
-    } as never)
-  treeMap.maps = [
-    mapInfo(0, 'Fixture', 0, 0),
-    mapInfo(1, 'Dorf', 1, 0),
-    mapInfo(2, 'Höhle', 1, 1),
-  ]
+    }) as never
+  treeMap.maps = [mapInfo(0, 'Fixture', 0, 0), mapInfo(1, 'Dorf', 1, 0), mapInfo(2, 'Höhle', 1, 1)]
   treeMap.treeOrder = [0, 1, 2]
   treeMap.start = {
     ...treeMap.start,
@@ -124,16 +135,7 @@ function pictureSave(currentX: number): Uint8Array {
 }
 
 /** JS canonicalizes every NaN on write; LE bytes of the canonical quiet NaN. */
-const CANONICAL_NAN_BYTES = [
-  0x00,
-  0x00,
-  0x00,
-  0x00,
-  0x00,
-  0x00,
-  0xF8,
-  0x7F,
-]
+const CANONICAL_NAN_BYTES = [0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0xf8, 0x7f]
 
 function findNanOffset(bytes: Uint8Array): number {
   let foundOffset = -1
@@ -144,8 +146,7 @@ function findNanOffset(bytes: Uint8Array): number {
       foundOffset = offset
     }
   }
-  if (foundOffset === -1)
-    throw new Error('NaN fixture surgery found no canonical NaN in the save')
+  if (foundOffset === -1) throw new Error('NaN fixture surgery found no canonical NaN in the save')
   return foundOffset
 }
 

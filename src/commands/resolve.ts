@@ -7,7 +7,13 @@ import { bytesEqual } from '../codec/bytes.ts'
 import { collectDatabaseSampleBytes, collectStringBytes } from '../codec/detection-sample.ts'
 import { decodeLcfFile, encodeLcfFile, LCF_FORMATS } from '../codec/formats.ts'
 import { ByteReader, readChunkStream } from '../codec/reader.ts'
-import { canonicalEncodingName, createTranscoder, detectEncoding, encodingFromIni, isKnownEncoding } from '../encoding.ts'
+import {
+  canonicalEncodingName,
+  createTranscoder,
+  detectEncoding,
+  encodingFromIni,
+  isKnownEncoding,
+} from '../encoding.ts'
 import { RECORD_DESCRIPTORS } from '../generated/descriptors.ts'
 import { decodeDatabase, decodeSave } from '../index.ts'
 
@@ -36,7 +42,7 @@ const ENGINE_SOURCE_LABELS: Record<EngineSource, string> = {
 
 const ENCODING_SOURCE_LABELS: Record<EncodingSource, string> = {
   flag: 'from --encoding',
-  save: 'from the save\'s own codepage',
+  save: "from the save's own codepage",
   ini: 'from RPG_RT.ini',
   detected: 'detected',
   fallback: 'fallback – pass --encoding if wrong',
@@ -44,7 +50,12 @@ const ENCODING_SOURCE_LABELS: Record<EncodingSource, string> = {
   dump: 'from the dump metadata',
 }
 
-export function describeFileContext(context: { engine: EngineVersion, engineSource: EngineSource, encoding: string, encodingSource: EncodingSource }): string {
+export function describeFileContext(context: {
+  engine: EngineVersion
+  engineSource: EngineSource
+  encoding: string
+  encodingSource: EncodingSource
+}): string {
   return `engine ${context.engine} (${ENGINE_SOURCE_LABELS[context.engineSource]}), encoding ${context.encoding} (${ENCODING_SOURCE_LABELS[context.encodingSource]})`
 }
 
@@ -54,39 +65,41 @@ export const FALLBACK_ENCODING = 'cp1252'
 function findSibling(filePath: string, siblingName: string): string | undefined {
   const directory = dirname(filePath)
   try {
-    const entryName = readdirSync(directory).find(name => name.toLowerCase() === siblingName)
-    return entryName === undefined
-      ? undefined
-      : join(directory, entryName)
-  }
-  catch {
+    const entryName = readdirSync(directory).find((name) => name.toLowerCase() === siblingName)
+    return entryName === undefined ? undefined : join(directory, entryName)
+  } catch {
     return undefined
   }
 }
 
 const DATABASE_2K3_CHUNK_IDS = new Set(
-  RECORD_DESCRIPTORS.Database!.fields
-    .filter(field => field.is2k3Only === true)
-    .map(field => field.id!),
+  RECORD_DESCRIPTORS.Database!.fields.filter((field) => field.is2k3Only === true).map(
+    (field) => field.id!,
+  ),
 )
 
 export function scanDatabaseEngine(databaseBytes: Uint8Array): EngineVersion {
   const reader = new ByteReader(databaseBytes)
   reader.skip(reader.readBerUnsigned())
   for (const chunk of readChunkStream(reader, 'end-of-data')) {
-    if (DATABASE_2K3_CHUNK_IDS.has(chunk.id))
-      return '2k3'
+    if (DATABASE_2K3_CHUNK_IDS.has(chunk.id)) return '2k3'
   }
   return '2k'
 }
 
-function reencodesIdentically(bytes: Uint8Array, kind: LcfFileKind, engine: EngineVersion): boolean {
+function reencodesIdentically(
+  bytes: Uint8Array,
+  kind: LcfFileKind,
+  engine: EngineVersion,
+): boolean {
   const options = { engine }
   const format = LCF_FORMATS[kind]
   try {
-    return bytesEqual(encodeLcfFile(decodeLcfFile<LcfRecord>(bytes, format, options), format, options), bytes)
-  }
-  catch {
+    return bytesEqual(
+      encodeLcfFile(decodeLcfFile<LcfRecord>(bytes, format, options), format, options),
+      bytes,
+    )
+  } catch {
     return false
   }
 }
@@ -112,14 +125,14 @@ export interface ResolveInputs {
 }
 
 /** The common case: hints from optional --engine/--encoding flag values. */
-export function flagHints(engineFlag?: EngineVersion, encodingFlag?: string): Pick<ResolveInputs, 'engineHint' | 'encodingHint'> {
+export function flagHints(
+  engineFlag?: EngineVersion,
+  encodingFlag?: string,
+): Pick<ResolveInputs, 'engineHint' | 'encodingHint'> {
   return {
-    engineHint: engineFlag === undefined
-      ? undefined
-      : { engine: engineFlag, source: 'flag' },
-    encodingHint: encodingFlag === undefined
-      ? undefined
-      : { encoding: encodingFlag, source: 'flag' },
+    engineHint: engineFlag === undefined ? undefined : { engine: engineFlag, source: 'flag' },
+    encodingHint:
+      encodingFlag === undefined ? undefined : { encoding: encodingFlag, source: 'flag' },
   }
 }
 
@@ -130,7 +143,13 @@ export function flagHints(engineFlag?: EngineVersion, encodingFlag?: string): Pi
  * no 2k3 data, so 2k describes it fully; 2k3 decoding never drops data from a
  * 2k file, so it is the fallback.
  */
-function decideEngine(inputs: { engineHint?: EngineHint, kind: LcfFileKind, bytes: Uint8Array, databaseBytes?: Uint8Array, onWarning?: WarningSink }): ResolvedEngine {
+function decideEngine(inputs: {
+  engineHint?: EngineHint
+  kind: LcfFileKind
+  bytes: Uint8Array
+  databaseBytes?: Uint8Array
+  onWarning?: WarningSink
+}): ResolvedEngine {
   const { engineHint, kind, bytes, databaseBytes, onWarning } = inputs
   if (engineHint !== undefined)
     return { engine: engineHint.engine, engineSource: engineHint.source }
@@ -141,17 +160,16 @@ function decideEngine(inputs: { engineHint?: EngineHint, kind: LcfFileKind, byte
         engine: scanDatabaseEngine(databaseBytes),
         engineSource: 'database',
       }
-    }
-    catch (error) {
-      onWarning?.(`Ignoring the unreadable sibling RPG_RT.ldb for engine detection (${error instanceof Error
-        ? error.message
-        : String(error)})`)
+    } catch (error) {
+      onWarning?.(
+        `Ignoring the unreadable sibling RPG_RT.ldb for engine detection (${
+          error instanceof Error ? error.message : String(error)
+        })`,
+      )
     }
   }
-  if (reencodesIdentically(bytes, kind, '2k'))
-    return { engine: '2k', engineSource: 'roundTrip' }
-  if (reencodesIdentically(bytes, kind, '2k3'))
-    return { engine: '2k3', engineSource: 'roundTrip' }
+  if (reencodesIdentically(bytes, kind, '2k')) return { engine: '2k', engineSource: 'roundTrip' }
+  if (reencodesIdentically(bytes, kind, '2k3')) return { engine: '2k3', engineSource: 'roundTrip' }
   return { engine: '2k3', engineSource: 'fallback' }
 }
 
@@ -162,7 +180,13 @@ function decideEngine(inputs: { engineHint?: EngineHint, kind: LcfFileKind, byte
  * Windows-1252. An unusable save or ini hint warns and falls through instead
  * of failing – detection is still available.
  */
-function decideEncoding(inputs: { encodingHint?: EncodingHint, getSaveCodepage?: () => number | undefined, iniText?: string, getSampleBytes?: () => Uint8Array | undefined, onWarning?: WarningSink }): ResolvedEncoding {
+function decideEncoding(inputs: {
+  encodingHint?: EncodingHint
+  getSaveCodepage?: () => number | undefined
+  iniText?: string
+  getSampleBytes?: () => Uint8Array | undefined
+  onWarning?: WarningSink
+}): ResolvedEncoding {
   const { encodingHint, getSaveCodepage, iniText, getSampleBytes, onWarning } = inputs
   if (encodingHint !== undefined) {
     createTranscoder(encodingHint.encoding)
@@ -171,23 +195,21 @@ function decideEncoding(inputs: { encodingHint?: EncodingHint, getSaveCodepage?:
   const saveCodepage = getSaveCodepage?.()
   if (saveCodepage !== undefined) {
     const saveEncoding = `cp${saveCodepage}`
-    if (isKnownEncoding(saveEncoding))
-      return { encoding: saveEncoding, encodingSource: 'save' }
+    if (isKnownEncoding(saveEncoding)) return { encoding: saveEncoding, encodingSource: 'save' }
     onWarning?.(`The save names unknown codepage ${saveCodepage} – falling back to detection`)
   }
   if (iniText !== undefined) {
     const iniEncoding = encodingFromIni(iniText)
     if (iniEncoding !== undefined) {
-      if (isKnownEncoding(iniEncoding))
-        return { encoding: iniEncoding, encodingSource: 'ini' }
-      onWarning?.(`RPG_RT.ini names unknown encoding ${JSON.stringify(iniEncoding)} – falling back to detection`)
+      if (isKnownEncoding(iniEncoding)) return { encoding: iniEncoding, encodingSource: 'ini' }
+      onWarning?.(
+        `RPG_RT.ini names unknown encoding ${JSON.stringify(iniEncoding)} – falling back to detection`,
+      )
     }
   }
   // Deferred so a flag or ini hint never pays for the sample's whole-database decode.
   const sampleBytes = getSampleBytes?.()
-  const detectedEncoding = sampleBytes === undefined
-    ? undefined
-    : detectEncoding(sampleBytes)
+  const detectedEncoding = sampleBytes === undefined ? undefined : detectEncoding(sampleBytes)
   if (detectedEncoding !== undefined)
     return { encoding: detectedEncoding, encodingSource: 'detected' }
   onWarning?.(`No encoding could be determined – assuming ${FALLBACK_ENCODING}`)
@@ -198,15 +220,19 @@ function decideEncoding(inputs: { encodingHint?: EncodingHint, getSaveCodepage?:
  * Gathers the sibling database and ini once, then hands them to the pure
  * deciders. A .ldb resolves against its own bytes and needs no sibling read.
  */
-export function resolveFileContext(filePath: string, bytes: Uint8Array, kind: LcfFileKind, inputs: ResolveInputs = {}): FileContext {
-  const databaseBytes = kind === 'ldb'
-    ? bytes
-    : (() => {
-        const databasePath = findSibling(filePath, 'rpg_rt.ldb')
-        return databasePath === undefined
-          ? undefined
-          : new Uint8Array(readFileSync(databasePath))
-      })()
+export function resolveFileContext(
+  filePath: string,
+  bytes: Uint8Array,
+  kind: LcfFileKind,
+  inputs: ResolveInputs = {},
+): FileContext {
+  const databaseBytes =
+    kind === 'ldb'
+      ? bytes
+      : (() => {
+          const databasePath = findSibling(filePath, 'rpg_rt.ldb')
+          return databasePath === undefined ? undefined : new Uint8Array(readFileSync(databasePath))
+        })()
   const resolvedEngine = decideEngine({
     engineHint: inputs.engineHint,
     kind,
@@ -215,14 +241,10 @@ export function resolveFileContext(filePath: string, bytes: Uint8Array, kind: Lc
     onWarning: inputs.onWarning,
   })
   const iniPath = findSibling(filePath, 'rpg_rt.ini')
-  const iniText = iniPath === undefined
-    ? undefined
-    : readFileSync(iniPath, 'latin1')
+  const iniText = iniPath === undefined ? undefined : readFileSync(iniPath, 'latin1')
   const resolvedEncoding = decideEncoding({
     encodingHint: inputs.encodingHint,
-    getSaveCodepage: kind === 'lsd'
-      ? () => saveCodepage(bytes, resolvedEngine.engine)
-      : undefined,
+    getSaveCodepage: kind === 'lsd' ? () => saveCodepage(bytes, resolvedEngine.engine) : undefined,
     iniText,
     getSampleBytes: () => collectDetectionSample(bytes, kind, resolvedEngine.engine, databaseBytes),
     onWarning: inputs.onWarning,
@@ -239,28 +261,30 @@ function saveCodepage(bytes: Uint8Array, engine: EngineVersion): number | undefi
   try {
     const save = decodeSave(bytes, { engine })
     const codepage = save.easyrpgData.codepage
-    return codepage > 0
-      ? codepage
-      : undefined
-  }
-  catch {
+    return codepage > 0 ? codepage : undefined
+  } catch {
     return undefined
   }
 }
 
 /** Prefers the database as the detection sample – it holds most of a game's text. */
-function collectDetectionSample(bytes: Uint8Array, kind: LcfFileKind, engine: EngineVersion, databaseBytes?: Uint8Array): Uint8Array | undefined {
+function collectDetectionSample(
+  bytes: Uint8Array,
+  kind: LcfFileKind,
+  engine: EngineVersion,
+  databaseBytes?: Uint8Array,
+): Uint8Array | undefined {
   try {
-    if (kind === 'ldb')
-      return collectDatabaseSampleBytes(decodeDatabase(bytes, { engine }))
+    if (kind === 'ldb') return collectDatabaseSampleBytes(decodeDatabase(bytes, { engine }))
     if (databaseBytes !== undefined) {
-      return collectDatabaseSampleBytes(decodeDatabase(databaseBytes, {
-        engine: scanDatabaseEngine(databaseBytes),
-      }))
+      return collectDatabaseSampleBytes(
+        decodeDatabase(databaseBytes, {
+          engine: scanDatabaseEngine(databaseBytes),
+        }),
+      )
     }
     return collectStringBytes(decodeLcfFile<LcfRecord>(bytes, LCF_FORMATS[kind], { engine }))
-  }
-  catch {
+  } catch {
     return undefined
   }
 }

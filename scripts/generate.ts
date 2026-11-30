@@ -15,4 +15,6 @@ writeFileSync(join(outputDirectory, 'descriptors.ts'), emitDescriptors(model))
 writeFileSync(join(outputDirectory, 'enums.ts'), emitEnums(model))
 
 const fieldCount = model.structs.reduce((sum, struct) => sum + struct.fields.length, 0)
-console.log(`Generated ${model.structs.length} records (${fieldCount} fields), ${model.enums.length} enums, ${model.flagSets.length} flag sets → src/generated/`)
+console.log(
+  `Generated ${model.structs.length} records (${fieldCount} fields), ${model.enums.length} enums, ${model.flagSets.length} flag sets → src/generated/`,
+)

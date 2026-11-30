@@ -20,15 +20,15 @@ export interface StructDef {
 }
 
 /** Syntactic parse of a fields.csv type string; serialization semantics are assigned at emit time. */
-export type TypeExpression
-  = | { kind: 'named', name: string }
-    | { kind: 'enum', enumName: string }
-    | { kind: 'ref', targetStruct: string, storage: string }
-    | { kind: 'array', elementStruct: string }
-    | { kind: 'vector', element: TypeExpression }
-    | { kind: 'count', sized: TypeExpression }
-    | { kind: 'dbArray', element: TypeExpression }
-    | { kind: 'dbBitArray' }
+export type TypeExpression =
+  | { kind: 'named'; name: string }
+  | { kind: 'enum'; enumName: string }
+  | { kind: 'ref'; targetStruct: string; storage: string }
+  | { kind: 'array'; elementStruct: string }
+  | { kind: 'vector'; element: TypeExpression }
+  | { kind: 'count'; sized: TypeExpression }
+  | { kind: 'dbArray'; element: TypeExpression }
+  | { kind: 'dbBitArray' }
 
 export interface FieldDef {
   structName: string
@@ -98,18 +98,15 @@ const PRIMITIVE_TYPE_NAMES: ReadonlySet<string> = new Set([
 ])
 
 export function parseTypeExpression(rawType: string): TypeExpression {
-  if (rawType === 'DBBitArray')
-    return { kind: 'dbBitArray' }
+  if (rawType === 'DBBitArray') return { kind: 'dbBitArray' }
 
   const openIndex = rawType.indexOf('<')
   if (openIndex === -1) {
-    if (rawType.includes('>'))
-      throw new Error(`Malformed type string: ${rawType}`)
+    if (rawType.includes('>')) throw new Error(`Malformed type string: ${rawType}`)
     return { kind: 'named', name: rawType }
   }
 
-  if (!rawType.endsWith('>'))
-    throw new Error(`Malformed type string: ${rawType}`)
+  if (!rawType.endsWith('>')) throw new Error(`Malformed type string: ${rawType}`)
   const head = rawType.slice(0, openIndex)
   const inner = rawType.slice(openIndex + 1, -1)
   const parts = splitTopLevel(inner, ':')
@@ -120,8 +117,7 @@ export function parseTypeExpression(rawType: string): TypeExpression {
       return { kind: 'enum', enumName: parts[0]! }
     }
     case 'Ref': {
-      if (parts.length === 1)
-        return { kind: 'ref', targetStruct: parts[0]!, storage: 'Int32' }
+      if (parts.length === 1) return { kind: 'ref', targetStruct: parts[0]!, storage: 'Int32' }
       expectParts(rawType, parts, 2)
       return { kind: 'ref', targetStruct: parts[0]!, storage: parts[1]! }
     }
@@ -156,8 +152,7 @@ export function parseTypeExpression(rawType: string): TypeExpression {
 }
 
 function expectParts(rawType: string, parts: string[], count: number): void {
-  if (parts.length !== count)
-    throw new Error(`Expected ${count} type argument(s) in: ${rawType}`)
+  if (parts.length !== count) throw new Error(`Expected ${count} type argument(s) in: ${rawType}`)
 }
 
 function splitTopLevel(text: string, separator: string): string[] {
@@ -165,15 +160,12 @@ function splitTopLevel(text: string, separator: string): string[] {
   let depth = 0
   let current = ''
   for (const char of text) {
-    if (char === '<')
-      depth++
-    else if (char === '>')
-      depth--
+    if (char === '<') depth++
+    else if (char === '>') depth--
     if (char === separator && depth === 0) {
       parts.push(current)
       current = ''
-    }
-    else {
+    } else {
       current += char
     }
   }
@@ -187,9 +179,9 @@ function splitTopLevel(text: string, separator: string): string[] {
  * canonical rows, which is also liblcf's wire emission order.
  */
 export function loadTables(csvDirectory: string): LcfTables {
-  const paths = (...names: string[]): string[] => names.map(name => join(csvDirectory, name))
+  const paths = (...names: string[]): string[] => names.map((name) => join(csvDirectory, name))
   const structs = loadStructs(paths('structs.csv', 'structs_easyrpg.csv'))
-  const structByName = new Map(structs.map(struct => [struct.name, struct]))
+  const structByName = new Map(structs.map((struct) => [struct.name, struct]))
   const fieldsByStruct = loadFields(paths('fields.csv', 'fields_easyrpg.csv'), structByName)
   const enums = loadEnums(paths('enums.csv', 'enums_easyrpg.csv'))
   const flagSetByStruct = loadFlagSets(paths('flags.csv', 'flags_easyrpg.csv'))
@@ -209,37 +201,31 @@ function loadRows(filePath: string, expectedHeader: string[]): string[][] {
   const header = rows[0]
   if (!header || expectedHeader.some((column, index) => header[index] !== column))
     throw new Error(`Unexpected header in ${filePath}: ${header?.join(',')}`)
-  return rows.slice(1).filter(row => row.some(cell => cell !== ''))
+  return rows.slice(1).filter((row) => row.some((cell) => cell !== ''))
 }
 
 function loadStructs(filePaths: string[]): StructDef[] {
-  return filePaths.flatMap(filePath => loadRows(filePath, [
-    'Type',
-    'Structure',
-    'Base',
-    'Index available?',
-  ])).map((row) => {
-    const [format, name, base, indexAvailable] = row as [string, string, string, string]
-    if (base !== '' && format !== 'lsd')
-      throw new Error(`Unexpected base struct outside lsd: ${name}`)
-    const framing: StructFraming
-      = indexAvailable === ''
-        ? 'raw'
-        : indexAvailable === '1'
-          ? 'chunkedIdIndexed'
-          : 'chunked'
-    return {
-      format: format as LcfFormat,
-      name,
-      framing,
-      base: base === ''
-        ? undefined
-        : base,
-    }
-  })
+  return filePaths
+    .flatMap((filePath) => loadRows(filePath, ['Type', 'Structure', 'Base', 'Index available?']))
+    .map((row) => {
+      const [format, name, base, indexAvailable] = row as [string, string, string, string]
+      if (base !== '' && format !== 'lsd')
+        throw new Error(`Unexpected base struct outside lsd: ${name}`)
+      const framing: StructFraming =
+        indexAvailable === '' ? 'raw' : indexAvailable === '1' ? 'chunkedIdIndexed' : 'chunked'
+      return {
+        format: format as LcfFormat,
+        name,
+        framing,
+        base: base === '' ? undefined : base,
+      }
+    })
 }
 
-function loadFields(filePaths: string[], structByName: Map<string, StructDef>): Map<string, FieldDef[]> {
+function loadFields(
+  filePaths: string[],
+  structByName: Map<string, StructDef>,
+): Map<string, FieldDef[]> {
   const header = [
     'Structure',
     'Field',
@@ -252,17 +238,31 @@ function loadFields(filePaths: string[], structByName: Map<string, StructDef>): 
     'Comment',
   ]
   const fieldsByStruct = new Map<string, FieldDef[]>()
-  let pendingSizeRow: { structName: string, fieldName: string, chunkId: number, rawType: string, isPersistedIfDefault: boolean } | undefined
+  let pendingSizeRow:
+    | {
+        structName: string
+        fieldName: string
+        chunkId: number
+        rawType: string
+        isPersistedIfDefault: boolean
+      }
+    | undefined
 
-  for (const row of filePaths.flatMap(filePath => loadRows(filePath, header))) {
-    const [structName, fieldName, sizeMarker, rawType, chunkIdRaw, rawDefault, persistRaw, is2k3Raw]
-      = row as [string, string, string, string, string, string, string, string]
+  for (const row of filePaths.flatMap((filePath) => loadRows(filePath, header))) {
+    const [
+      structName,
+      fieldName,
+      sizeMarker,
+      rawType,
+      chunkIdRaw,
+      rawDefault,
+      persistRaw,
+      is2k3Raw,
+    ] = row as [string, string, string, string, string, string, string, string]
     if (!structByName.has(structName))
       throw new Error(`fields.csv references unknown struct: ${structName}`)
 
-    const chunkId = chunkIdRaw === ''
-      ? undefined
-      : Number.parseInt(chunkIdRaw, 16)
+    const chunkId = chunkIdRaw === '' ? undefined : Number.parseInt(chunkIdRaw, 16)
     if (chunkIdRaw !== '' && Number.isNaN(chunkId))
       throw new Error(`Bad chunk ID for ${structName}.${fieldName}: ${chunkIdRaw}`)
 
@@ -284,7 +284,9 @@ function loadFields(filePaths: string[], structByName: Map<string, StructDef>): 
     let sizeIsPersistedIfDefault: boolean | undefined
     if (pendingSizeRow !== undefined) {
       if (pendingSizeRow.structName !== structName || pendingSizeRow.fieldName !== fieldName)
-        throw new Error(`Size row ${pendingSizeRow.structName}.${pendingSizeRow.fieldName} not followed by its data row`)
+        throw new Error(
+          `Size row ${pendingSizeRow.structName}.${pendingSizeRow.fieldName} not followed by its data row`,
+        )
       sizeChunkId = pendingSizeRow.chunkId
       sizeFieldRawType = pendingSizeRow.rawType
       sizeIsPersistedIfDefault = pendingSizeRow.isPersistedIfDefault
@@ -304,21 +306,23 @@ function loadFields(filePaths: string[], structByName: Map<string, StructDef>): 
       is2k3Only: is2k3Raw === '1',
     }
     const structFields = fieldsByStruct.get(structName)
-    if (structFields)
-      structFields.push(field)
-    else
-      fieldsByStruct.set(structName, [field])
+    if (structFields) structFields.push(field)
+    else fieldsByStruct.set(structName, [field])
   }
 
   if (pendingSizeRow !== undefined)
-    throw new Error(`Dangling size row at end of file: ${pendingSizeRow.structName}.${pendingSizeRow.fieldName}`)
+    throw new Error(
+      `Dangling size row at end of file: ${pendingSizeRow.structName}.${pendingSizeRow.fieldName}`,
+    )
   return fieldsByStruct
 }
 
 function loadEnums(filePaths: string[]): EnumDef[] {
   const enums: EnumDef[] = []
   const enumDefByKey = new Map<string, EnumDef>()
-  for (const row of filePaths.flatMap(filePath => loadRows(filePath, ['Structure', 'Entry', 'Value', 'Index']))) {
+  for (const row of filePaths.flatMap((filePath) =>
+    loadRows(filePath, ['Structure', 'Entry', 'Value', 'Index']),
+  )) {
     const [structName, enumName, label, valueRaw] = row as [string, string, string, string]
     const value = Number.parseInt(valueRaw, 10)
     if (Number.isNaN(value))
@@ -353,18 +357,22 @@ const ENUM_REFERENCE_ALIASES: Record<string, string> = {
  */
 export function resolveEnum(tables: LcfTables, rawReference: string): EnumDef {
   const enumReference = ENUM_REFERENCE_ALIASES[rawReference] ?? rawReference
-  const qualifiedMatches = tables.enums.filter(def => `${def.structName}_${def.enumName}` === enumReference)
-  if (qualifiedMatches.length === 1)
-    return qualifiedMatches[0]!
-  const bareMatches = tables.enums.filter(def => def.enumName === enumReference)
-  if (bareMatches.length === 1)
-    return bareMatches[0]!
-  throw new Error(`Cannot resolve enum reference: ${enumReference} (${qualifiedMatches.length + bareMatches.length} candidates)`)
+  const qualifiedMatches = tables.enums.filter(
+    (def) => `${def.structName}_${def.enumName}` === enumReference,
+  )
+  if (qualifiedMatches.length === 1) return qualifiedMatches[0]!
+  const bareMatches = tables.enums.filter((def) => def.enumName === enumReference)
+  if (bareMatches.length === 1) return bareMatches[0]!
+  throw new Error(
+    `Cannot resolve enum reference: ${enumReference} (${qualifiedMatches.length + bareMatches.length} candidates)`,
+  )
 }
 
 function loadFlagSets(filePaths: string[]): Map<string, FlagSetDef> {
   const flagSetByStruct = new Map<string, FlagSetDef>()
-  for (const row of filePaths.flatMap(filePath => loadRows(filePath, ['Structure', 'Field', 'Is2k3']))) {
+  for (const row of filePaths.flatMap((filePath) =>
+    loadRows(filePath, ['Structure', 'Field', 'Is2k3']),
+  )) {
     const [structName, fieldName, is2k3Raw] = row as [string, string, string]
     let flagSet = flagSetByStruct.get(structName)
     if (!flagSet) {
@@ -377,13 +385,7 @@ function loadFlagSets(filePaths: string[]): Map<string, FlagSetDef> {
 }
 
 function loadConstants(filePath: string): ConstantDef[] {
-  return loadRows(filePath, [
-    'Structure',
-    'name',
-    'type',
-    'value',
-    'comment',
-  ]).map((row) => {
+  return loadRows(filePath, ['Structure', 'name', 'type', 'value', 'comment']).map((row) => {
     const [structName, name, , rawValue] = row as [string, string, string, string]
     return { structName, name, rawValue }
   })
@@ -393,13 +395,10 @@ function loadConstants(filePath: string): ConstantDef[] {
 export type NamedTypeClass = 'primitive' | 'struct' | 'flags'
 
 export function classifyNamedType(tables: LcfTables, name: string): NamedTypeClass {
-  if (PRIMITIVE_TYPE_NAMES.has(name))
-    return 'primitive'
-  if (tables.structByName.has(name))
-    return 'struct'
+  if (PRIMITIVE_TYPE_NAMES.has(name)) return 'primitive'
+  if (tables.structByName.has(name)) return 'struct'
   const flagsMatch = /^(?<owner>.+)_Flags$/.exec(name)
-  if (flagsMatch && tables.flagSetByStruct.has(flagsMatch.groups!.owner!))
-    return 'flags'
+  if (flagsMatch && tables.flagSetByStruct.has(flagsMatch.groups!.owner!)) return 'flags'
   throw new Error(`Unknown named type: ${name}`)
 }
 
@@ -410,15 +409,19 @@ export function classifyNamedType(tables: LcfTables, name: string): NamedTypeCla
  */
 export function selectStructs(tables: LcfTables, formats: LcfFormat[]): StructDef[] {
   const requestedFormats = new Set(formats)
-  const selectedStructs = tables.structs.filter(struct => requestedFormats.has(struct.format))
+  const selectedStructs = tables.structs.filter((struct) => requestedFormats.has(struct.format))
   for (const struct of selectedStructs) {
     for (const field of tables.fieldsByStruct.get(struct.name) ?? []) {
       for (const structName of referencedStructs(tables, field.type)) {
         const targetStruct = tables.structByName.get(structName)
         if (!targetStruct)
-          throw new Error(`${struct.name}.${field.fieldName} references unknown struct ${structName}`)
+          throw new Error(
+            `${struct.name}.${field.fieldName} references unknown struct ${structName}`,
+          )
         if (!requestedFormats.has(targetStruct.format))
-          throw new Error(`${struct.name}.${field.fieldName} references ${structName} outside formats ${formats.join(', ')}`)
+          throw new Error(
+            `${struct.name}.${field.fieldName} references ${structName} outside formats ${formats.join(', ')}`,
+          )
       }
     }
   }
@@ -429,9 +432,7 @@ export function selectStructs(tables: LcfTables, formats: LcfFormat[]): StructDe
 function referencedStructs(tables: LcfTables, type: TypeExpression): string[] {
   switch (type.kind) {
     case 'named':
-      return classifyNamedType(tables, type.name) === 'struct'
-        ? [type.name]
-        : []
+      return classifyNamedType(tables, type.name) === 'struct' ? [type.name] : []
     case 'array':
       return [type.elementStruct]
     case 'vector':

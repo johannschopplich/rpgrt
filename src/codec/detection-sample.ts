@@ -40,12 +40,14 @@ const SAMPLED_TERMS_KEYS = [
  * Collects the detection sample liblcf uses for a database: every `system`
  * string plus the curated `terms` subset.
  */
-export function collectDatabaseSampleBytes(database: { system: unknown, terms: unknown }): Uint8Array {
+export function collectDatabaseSampleBytes(database: {
+  system: unknown
+  terms: unknown
+}): Uint8Array {
   const stringValues: string[] = []
   collectStrings(database.system, stringValues)
   const terms = (database.terms ?? {}) as Record<string, unknown>
-  for (const key of SAMPLED_TERMS_KEYS)
-    collectStrings(terms[key], stringValues)
+  for (const key of SAMPLED_TERMS_KEYS) collectStrings(terms[key], stringValues)
   return toSampleBytes(stringValues)
 }
 
@@ -66,23 +68,18 @@ function toSampleBytes(stringValues: string[]): Uint8Array {
   let offset = 0
   for (const text of stringValues) {
     for (let index = 0; index < text.length; index++)
-      bytes[offset++] = text.charCodeAt(index) & 0xFF
-    bytes[offset++] = 0x0A
+      bytes[offset++] = text.charCodeAt(index) & 0xff
+    bytes[offset++] = 0x0a
   }
   return bytes
 }
 
 function collectStrings(value: unknown, stringValues: string[]): void {
   if (typeof value === 'string') {
-    if (value.length > 0)
-      stringValues.push(value)
-  }
-  else if (Array.isArray(value)) {
-    for (const element of value)
-      collectStrings(element, stringValues)
-  }
-  else if (value !== null && typeof value === 'object' && !(value instanceof Uint8Array)) {
-    for (const element of Object.values(value))
-      collectStrings(element, stringValues)
+    if (value.length > 0) stringValues.push(value)
+  } else if (Array.isArray(value)) {
+    for (const element of value) collectStrings(element, stringValues)
+  } else if (value !== null && typeof value === 'object' && !(value instanceof Uint8Array)) {
+    for (const element of Object.values(value)) collectStrings(element, stringValues)
   }
 }

@@ -8,5 +8,5 @@ const IDENTIFIER_PATTERN = /^[a-z_$][\w$]*$/i
 export function toObjectKey(name: string): string {
   return IDENTIFIER_PATTERN.test(name)
     ? name
-    : `'${name.replaceAll('\\', '\\\\').replaceAll('\'', '\\\'')}'`
+    : `'${name.replaceAll('\\', '\\\\').replaceAll("'", "\\'")}'`
 }

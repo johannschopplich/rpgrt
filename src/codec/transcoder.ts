@@ -14,16 +14,17 @@ export interface Transcoder {
 export const latin1Transcoder: Transcoder = {
   decode(bytes) {
     let text = ''
-    for (const byte of bytes)
-      text += String.fromCharCode(byte)
+    for (const byte of bytes) text += String.fromCharCode(byte)
     return text
   },
   encode(text) {
     const bytes = new Uint8Array(text.length)
     for (let index = 0; index < text.length; index++) {
       const codePoint = text.charCodeAt(index)
-      if (codePoint > 0xFF)
-        throw new LcfError(`Character ${JSON.stringify(text[index])} is outside the byte range; supply a transcoder for this encoding`)
+      if (codePoint > 0xff)
+        throw new LcfError(
+          `Character ${JSON.stringify(text[index])} is outside the byte range; supply a transcoder for this encoding`,
+        )
       bytes[index] = codePoint
     }
     return bytes

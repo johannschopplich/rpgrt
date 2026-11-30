@@ -1,6 +1,12 @@
 import type { CollectedUnit } from '../src/translation/units.ts'
 import { describe, expect, it } from 'vitest'
-import { fallbackMatchKey, formatPoCatalog, parsePoCatalog, poCatalogs, unescapePoText } from '../src/translation/po.ts'
+import {
+  fallbackMatchKey,
+  formatPoCatalog,
+  parsePoCatalog,
+  poCatalogs,
+  unescapePoText,
+} from '../src/translation/po.ts'
 
 function poText(...lines: string[]): string {
   return `${lines.join('\n')}\n`
@@ -24,7 +30,9 @@ describe('fallbackMatchKey', () => {
   })
 })
 
-function collectedUnit(overrides: Partial<CollectedUnit> & Pick<CollectedUnit, 'catalog' | 'fileName'>): Omit<CollectedUnit, 'applyTranslation'> {
+function collectedUnit(
+  overrides: Partial<CollectedUnit> & Pick<CollectedUnit, 'catalog' | 'fileName'>,
+): Omit<CollectedUnit, 'applyTranslation'> {
   return {
     address: 'ldb/actors/1/name',
     source: 'Alex',
@@ -42,45 +50,50 @@ describe('poCatalogs', () => {
   }
 
   it('names the fixed database catalogs after lcftrans', () => {
-    const catalogs = poCatalogs([
-      collectedUnit({ catalog: 'terms', fileName: 'RPG_RT.ldb' }),
-    ], context)
-    expect([
-      ...catalogs.keys(),
-    ]).toEqual(['RPG_RT.ldb.po', 'RPG_RT.ldb.common.po', 'RPG_RT.ldb.battle.po'])
+    const catalogs = poCatalogs(
+      [collectedUnit({ catalog: 'terms', fileName: 'RPG_RT.ldb' })],
+      context,
+    )
+    expect([...catalogs.keys()]).toEqual([
+      'RPG_RT.ldb.po',
+      'RPG_RT.ldb.common.po',
+      'RPG_RT.ldb.battle.po',
+    ])
   })
 
   it('omits the tree-map catalog when no lmt units exist', () => {
-    const catalogs = poCatalogs([
-      collectedUnit({ catalog: 'terms', fileName: 'RPG_RT.ldb' }),
-    ], context)
+    const catalogs = poCatalogs(
+      [collectedUnit({ catalog: 'terms', fileName: 'RPG_RT.ldb' })],
+      context,
+    )
     expect(catalogs.has('RPG_RT.lmt.po')).toBe(false)
   })
 
   it('adds the tree-map catalog when lmt units exist', () => {
-    const catalogs = poCatalogs([
-      collectedUnit({ catalog: 'lmt', fileName: 'RPG_RT.lmt' }),
-    ], context)
+    const catalogs = poCatalogs(
+      [collectedUnit({ catalog: 'lmt', fileName: 'RPG_RT.lmt' })],
+      context,
+    )
     expect(catalogs.get('RPG_RT.lmt.po')).toHaveLength(1)
   })
 
   it('adds a map catalog keyed by filename without the .lmu suffix, only when it has units', () => {
-    const emptyCatalogs = poCatalogs([
-      collectedUnit({ catalog: 'terms', fileName: 'RPG_RT.ldb' }),
-    ], context)
+    const emptyCatalogs = poCatalogs(
+      [collectedUnit({ catalog: 'terms', fileName: 'RPG_RT.ldb' })],
+      context,
+    )
     expect(emptyCatalogs.has('Map0001.po')).toBe(false)
-    const catalogs = poCatalogs([
-      collectedUnit({ catalog: 'map', fileName: 'Map0001.lmu' }),
-    ], context)
+    const catalogs = poCatalogs(
+      [collectedUnit({ catalog: 'map', fileName: 'Map0001.lmu' })],
+      context,
+    )
     expect(catalogs.get('Map0001.po')).toHaveLength(1)
   })
 })
 
 describe('formatPoCatalog', () => {
   it('writes a header with the game title and utf-8 charset', () => {
-    const catalog = formatPoCatalog([
-      { address: 'a', source: 'Alex', info: [] },
-    ], 'TestGame')
+    const catalog = formatPoCatalog([{ address: 'a', source: 'Alex', info: [] }], 'TestGame')
     expect(catalog).toContain('"Project-Id-Version: TestGame 1.0\\n"')
     expect(catalog).toContain('"Content-Type: text/plain; charset=UTF-8\\n"')
   })
@@ -105,7 +118,9 @@ describe('formatPoCatalog', () => {
       },
     ]
     const catalog = formatPoCatalog(units, 'TestGame')
-    expect(catalog).toContain('#. ID 1, Line 1\n#: a\n#. ID 2, Line 5\n#: b\nmsgid ""\n"Say \\"hi\\"\\\\c[3]\\n"\n"Line two"\nmsgstr ""\n')
+    expect(catalog).toContain(
+      '#. ID 1, Line 1\n#: a\n#. ID 2, Line 5\n#: b\nmsgid ""\n"Say \\"hi\\"\\\\c[3]\\n"\n"Line two"\nmsgstr ""\n',
+    )
     expect(catalog).toContain('#: c\nmsgctxt "actors.name"\nmsgid "Alex"\nmsgstr ""\n')
     expect(catalog.match(/msgid ""\n"Say/g)).toHaveLength(1)
   })
@@ -132,14 +147,9 @@ describe('parsePoCatalog', () => {
   })
 
   it('reassembles continuation segments verbatim, then unescapes', () => {
-    const entries = parsePoCatalog(header + poText(
-      'msgid ""',
-      '"Hello "',
-      '"World"',
-      'msgstr ""',
-      '"Hallo "',
-      '"Welt"',
-    ))
+    const entries = parsePoCatalog(
+      header + poText('msgid ""', '"Hello "', '"World"', 'msgstr ""', '"Hallo "', '"Welt"'),
+    )
     expect(entries).toEqual([
       {
         context: undefined,
@@ -152,39 +162,38 @@ describe('parsePoCatalog', () => {
   })
 
   it('treats \\n segments as the only source of newlines (trailing-empty round trip)', () => {
-    const entries = parsePoCatalog(header + poText(
-      'msgid ""',
-      '"a\\n"',
-      '"b\\n"',
-      '""',
-      'msgstr "x"',
-    ))
+    const entries = parsePoCatalog(
+      header + poText('msgid ""', '"a\\n"', '"b\\n"', '""', 'msgstr "x"'),
+    )
     expect(entries[0]!.source).toBe('a\nb\n')
   })
 
   it('collects #: reference addresses, one per occurrence', () => {
-    const entries = parsePoCatalog(header + poText(
-      '#. ID 1',
-      '#: ldb/actors/1/name',
-      '#. ID 2',
-      '#: ldb/actors/2/name',
-      'msgid "Alex"',
-      'msgstr "Kate"',
-    ))
+    const entries = parsePoCatalog(
+      header +
+        poText(
+          '#. ID 1',
+          '#: ldb/actors/1/name',
+          '#. ID 2',
+          '#: ldb/actors/2/name',
+          'msgid "Alex"',
+          'msgstr "Kate"',
+        ),
+    )
     expect(entries[0]!.addresses).toEqual(['ldb/actors/1/name', 'ldb/actors/2/name'])
   })
 
   it('carries msgctxt through and leaves foreign entries without #:', () => {
-    const entries = parsePoCatalog(header + poText(
-      'msgctxt "actors.name"',
-      'msgid "Alex"',
-      'msgstr "Kate"',
-    ))
+    const entries = parsePoCatalog(
+      header + poText('msgctxt "actors.name"', 'msgid "Alex"', 'msgstr "Kate"'),
+    )
     expect(entries[0]).toMatchObject({ context: 'actors.name', addresses: [] })
   })
 
   it('tolerates CRLF, CR and a missing final newline', () => {
-    const entries = parsePoCatalog(`${header}msgid "Hi"\r\nmsgstr "Moin"\r\rmsgid "Bye"\rmsgstr "Tschüss"`)
+    const entries = parsePoCatalog(
+      `${header}msgid "Hi"\r\nmsgstr "Moin"\r\rmsgid "Bye"\rmsgstr "Tschüss"`,
+    )
     expect(entries).toEqual([
       {
         context: undefined,
@@ -204,23 +213,22 @@ describe('parsePoCatalog', () => {
   })
 
   it('flags fuzzy entries without aborting', () => {
-    const entries = parsePoCatalog(header + poText(
-      '#, fuzzy',
-      'msgid "Alex"',
-      'msgstr "Kate"',
-    ))
+    const entries = parsePoCatalog(header + poText('#, fuzzy', 'msgid "Alex"', 'msgstr "Kate"'))
     expect(entries[0]!.isFuzzy).toBe(true)
   })
 
   it('ignores #| previous-source and #~ obsolete comment lines', () => {
-    const entries = parsePoCatalog(header + poText(
-      '#| msgid "Alexx"',
-      'msgid "Alex"',
-      'msgstr "Kate"',
-      '',
-      '#~ msgid "gone"',
-      '#~ msgstr "weg"',
-    ))
+    const entries = parsePoCatalog(
+      header +
+        poText(
+          '#| msgid "Alexx"',
+          'msgid "Alex"',
+          'msgstr "Kate"',
+          '',
+          '#~ msgid "gone"',
+          '#~ msgstr "weg"',
+        ),
+    )
     expect(entries).toEqual([
       {
         context: undefined,
@@ -233,18 +241,17 @@ describe('parsePoCatalog', () => {
   })
 
   it('aborts on plural forms', () => {
-    expect(() => parsePoCatalog(header + poText(
-      'msgid "one"',
-      'msgid_plural "many"',
-      'msgstr[0] "eins"',
-      'msgstr[1] "viele"',
-    ))).toThrow('plural')
+    expect(() =>
+      parsePoCatalog(
+        header +
+          poText('msgid "one"', 'msgid_plural "many"', 'msgstr[0] "eins"', 'msgstr[1] "viele"'),
+      ),
+    ).toThrow('plural')
   })
 
   it('aborts on an unknown escape', () => {
-    expect(() => parsePoCatalog(header + poText(
-      'msgid "Alex"',
-      'msgstr "Ka\\x74e"',
-    ))).toThrow('escape')
+    expect(() => parsePoCatalog(header + poText('msgid "Alex"', 'msgstr "Ka\\x74e"'))).toThrow(
+      'escape',
+    )
   })
 })

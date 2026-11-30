@@ -43,7 +43,13 @@ export interface ConvertOptions {
   onWarning?: WarningSink
 }
 
-function decodeLcf(bytes: Uint8Array, kind: LcfFileKind, engine: EngineVersion, encoding: string, onWarning?: WarningSink): LcfRecord {
+function decodeLcf(
+  bytes: Uint8Array,
+  kind: LcfFileKind,
+  engine: EngineVersion,
+  encoding: string,
+  onWarning?: WarningSink,
+): LcfRecord {
   return decodeLcfFile<LcfRecord>(bytes, LCF_FORMATS[kind], {
     engine,
     transcoder: createTranscoder(encoding),
@@ -51,7 +57,12 @@ function decodeLcf(bytes: Uint8Array, kind: LcfFileKind, engine: EngineVersion, 
   })
 }
 
-function encodeLcf(record: LcfRecord, kind: LcfFileKind, engine: EngineVersion, encoding: string): Uint8Array {
+function encodeLcf(
+  record: LcfRecord,
+  kind: LcfFileKind,
+  engine: EngineVersion,
+  encoding: string,
+): Uint8Array {
   return encodeLcfFile(record, LCF_FORMATS[kind], {
     engine,
     transcoder: createTranscoder(encoding),
@@ -61,9 +72,7 @@ function encodeLcf(record: LcfRecord, kind: LcfFileKind, engine: EngineVersion, 
 function stringifyEnvelope(envelope: JsonEnvelope): string {
   const json = JSON.stringify(
     envelope,
-    (_key, value: unknown) => value instanceof Uint8Array
-      ? uint8ArrayToBase64(value)
-      : value,
+    (_key, value: unknown) => (value instanceof Uint8Array ? uint8ArrayToBase64(value) : value),
     2,
   )
   return `${json}\n`
@@ -73,18 +82,25 @@ function parseEnvelope(jsonText: string, filePath: string): JsonEnvelope {
   let parsedValue: unknown
   try {
     parsedValue = JSON.parse(jsonText)
-  }
-  catch (error) {
+  } catch (error) {
     throw new LcfError(`${filePath} is not valid JSON: ${(error as Error).message}`)
   }
   const envelope = parsedValue as Partial<JsonEnvelope>
-  const hasValidShape = envelope !== null && typeof envelope === 'object'
-    && (envelope.format === 'lmu' || envelope.format === 'ldb' || envelope.format === 'lmt' || envelope.format === 'lsd')
-    && (envelope.engine === '2k' || envelope.engine === '2k3')
-    && typeof envelope.encoding === 'string'
-    && envelope.data !== null && typeof envelope.data === 'object'
+  const hasValidShape =
+    envelope !== null &&
+    typeof envelope === 'object' &&
+    (envelope.format === 'lmu' ||
+      envelope.format === 'ldb' ||
+      envelope.format === 'lmt' ||
+      envelope.format === 'lsd') &&
+    (envelope.engine === '2k' || envelope.engine === '2k3') &&
+    typeof envelope.encoding === 'string' &&
+    envelope.data !== null &&
+    typeof envelope.data === 'object'
   if (!hasValidShape)
-    throw new LcfError(`${filePath} is not an rpgrt JSON document (expected format, engine, encoding, and data keys)`)
+    throw new LcfError(
+      `${filePath} is not an rpgrt JSON document (expected format, engine, encoding, and data keys)`,
+    )
   reviveUnknownChunks(envelope.data)
   return envelope as JsonEnvelope
 }
@@ -92,16 +108,24 @@ function parseEnvelope(jsonText: string, filePath: string): JsonEnvelope {
 /** Restores the `_unknown` chunk bytes JSON carries as base64 strings to `Uint8Array`. */
 function reviveUnknownChunks(value: unknown): void {
   if (Array.isArray(value)) {
-    for (const element of value)
-      reviveUnknownChunks(element)
-  }
-  else if (value !== null && typeof value === 'object') {
+    for (const element of value) reviveUnknownChunks(element)
+  } else if (value !== null && typeof value === 'object') {
     const record = value as LcfRecord
     if (Array.isArray(record._unknown)) {
       record._unknown = record._unknown.map((chunk: unknown) => {
-        const { id, bytes, beforeId } = (chunk ?? {}) as { id?: unknown, bytes?: unknown, beforeId?: unknown }
-        if (typeof id !== 'number' || typeof bytes !== 'string' || (beforeId !== undefined && typeof beforeId !== 'number'))
-          throw new LcfError(`Malformed _unknown chunk – expected { id: number, bytes: base64 string, beforeId?: number }, got ${JSON.stringify(chunk)}`)
+        const { id, bytes, beforeId } = (chunk ?? {}) as {
+          id?: unknown
+          bytes?: unknown
+          beforeId?: unknown
+        }
+        if (
+          typeof id !== 'number' ||
+          typeof bytes !== 'string' ||
+          (beforeId !== undefined && typeof beforeId !== 'number')
+        )
+          throw new LcfError(
+            `Malformed _unknown chunk – expected { id: number, bytes: base64 string, beforeId?: number }, got ${JSON.stringify(chunk)}`,
+          )
         return beforeId === undefined
           ? {
               id,
@@ -115,23 +139,19 @@ function reviveUnknownChunks(value: unknown): void {
       })
     }
     for (const [key, element] of Object.entries(record)) {
-      if (key !== '_unknown')
-        reviveUnknownChunks(element)
+      if (key !== '_unknown') reviveUnknownChunks(element)
     }
   }
 }
 
 function lcfOutputPath(inputPath: string, format: LcfFileKind): string {
   const strippedPath = inputPath.replace(/\.json$/i, '')
-  return lcfFormatFor(strippedPath)?.kind === format
-    ? strippedPath
-    : `${strippedPath}.${format}`
+  return lcfFormatFor(strippedPath)?.kind === format ? strippedPath : `${strippedPath}.${format}`
 }
 
 export function convertFile(inputPath: string, options: ConvertOptions = {}): ConvertResult {
   const stats = statSync(inputPath, { throwIfNoEntry: false })
-  if (stats === undefined)
-    throw new LcfError(`No such file or directory: ${inputPath}`)
+  if (stats === undefined) throw new LcfError(`No such file or directory: ${inputPath}`)
   if (stats.isDirectory())
     throw new LcfError(`${inputPath} is a directory – convert takes a single file`)
 
@@ -143,32 +163,35 @@ export function convertFile(inputPath: string, options: ConvertOptions = {}): Co
     const bytes = encodeLcf(envelope.data, envelope.format, engine, encoding)
     // Overwriting a game file is the whole point of converting back, but the
     // previous bytes must survive – the backup is kept, not cleaned up.
-    const writeResult = writeFilesAtomically([
-      { filePath: outputPath, bytes },
-    ], { shouldKeepBackups: true })
+    const writeResult = writeFilesAtomically([{ filePath: outputPath, bytes }], {
+      shouldKeepBackups: true,
+    })
     return {
       outputPath,
       backupPath: writeResult.backupPaths[0],
       format: envelope.format,
       engine,
-      engineSource: options.engine === undefined
-        ? 'envelope'
-        : 'flag',
+      engineSource: options.engine === undefined ? 'envelope' : 'flag',
       encoding: canonicalEncodingName(encoding),
-      encodingSource: options.encoding === undefined
-        ? 'envelope'
-        : 'flag',
+      encodingSource: options.encoding === undefined ? 'envelope' : 'flag',
     }
   }
 
   const kind = lcfFormatFor(inputPath)?.kind
   if (kind === undefined)
-    throw new LcfError(`Unsupported file extension – expected .lmu, .ldb, .lmt, .lsd, or .json: ${inputPath}`)
+    throw new LcfError(
+      `Unsupported file extension – expected .lmu, .ldb, .lmt, .lsd, or .json: ${inputPath}`,
+    )
   const bytes = new Uint8Array(readFileSync(inputPath))
-  const { engine, engineSource, encoding, encodingSource } = resolveFileContext(inputPath, bytes, kind, {
-    ...flagHints(options.engine, options.encoding),
-    onWarning: options.onWarning,
-  })
+  const { engine, engineSource, encoding, encodingSource } = resolveFileContext(
+    inputPath,
+    bytes,
+    kind,
+    {
+      ...flagHints(options.engine, options.encoding),
+      onWarning: options.onWarning,
+    },
+  )
   const envelope: JsonEnvelope = {
     format: kind,
     engine,
@@ -188,10 +211,8 @@ export function convertFile(inputPath: string, options: ConvertOptions = {}): Co
   let isByteIdentical: boolean
   try {
     isByteIdentical = bytesEqual(encodeLcf(reparsedEnvelope.data, kind, engine, encoding), bytes)
-  }
-  catch (error) {
-    if (!(error instanceof LcfError))
-      throw error
+  } catch (error) {
+    if (!(error instanceof LcfError)) throw error
     isByteIdentical = false
   }
   return {
@@ -206,21 +227,32 @@ export function convertFile(inputPath: string, options: ConvertOptions = {}): Co
 }
 
 const convertArgs = {
-  input: { type: 'positional', description: 'Path to a .lmu/.ldb/.lmt/.lsd or .json file', required: true },
+  input: {
+    type: 'positional',
+    description: 'Path to a .lmu/.ldb/.lmt/.lsd or .json file',
+    required: true,
+  },
   output: { type: 'string', alias: 'o', description: 'Output path (defaults next to the input)' },
   engine: {
     type: 'enum',
     options: ['2k', '2k3'],
     description: 'Engine version (overrides detection)',
   },
-  encoding: { type: 'string', description: 'Text encoding, e.g. Shift_JIS or 1252 (overrides detection)' },
-  force: { type: 'boolean', description: 'Overwrite an existing JSON output (LCF targets are backed up instead)' },
+  encoding: {
+    type: 'string',
+    description: 'Text encoding, e.g. Shift_JIS or 1252 (overrides detection)',
+  },
+  force: {
+    type: 'boolean',
+    description: 'Overwrite an existing JSON output (LCF targets are backed up instead)',
+  },
 } as const
 
 export const convertCommand: CommandDef<typeof convertArgs> = defineCommand({
   meta: {
     name: 'convert',
-    description: 'Convert an LCF file (.lmu/.ldb/.lmt/.lsd) to JSON, or a JSON document back to LCF',
+    description:
+      'Convert an LCF file (.lmu/.ldb/.lmt/.lsd) to JSON, or a JSON document back to LCF',
   },
   args: convertArgs,
   run({ args }) {
@@ -229,13 +261,15 @@ export const convertCommand: CommandDef<typeof convertArgs> = defineCommand({
       engine: args.engine,
       encoding: args.encoding,
       isForce: args.force,
-      onWarning: message => log.warn(`${args.input}: ${message}`),
+      onWarning: (message) => log.warn(`${args.input}: ${message}`),
     })
     console.error(`${args.input} → ${result.outputPath}`)
     console.error(`  ${describeFileContext(result)}`)
     if (result.backupPath !== undefined)
       console.error(`  previous file moved to ${result.backupPath}`)
     if (result.isByteIdentical === false)
-      console.error('  warning: converting back will not reproduce the source byte for byte – check --engine and --encoding')
+      console.error(
+        '  warning: converting back will not reproduce the source byte for byte – check --engine and --encoding',
+      )
   },
 })

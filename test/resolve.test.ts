@@ -62,7 +62,11 @@ describe('engine resolution', () => {
 
   it('falls back to 2k3 when nothing decides', () => {
     const directory = createDirectory()
-    const context = resolveFileContext(join(directory, 'Map0001.lmu'), new Uint8Array([0xFF, 0xFF, 0xFF, 0xFF]), 'lmu')
+    const context = resolveFileContext(
+      join(directory, 'Map0001.lmu'),
+      new Uint8Array([0xff, 0xff, 0xff, 0xff]),
+      'lmu',
+    )
     expect(context).toMatchObject({ engine: '2k3', engineSource: 'fallback' })
   })
 })
@@ -71,25 +75,45 @@ describe('encoding resolution', () => {
   it('lets the flag hint win over an ini hint and validates it', () => {
     const directory = createDirectory()
     writeFileSync(join(directory, 'RPG_RT.ini'), '[EasyRPG]\nEncoding=932\n')
-    const context = resolveFileContext(join(directory, 'RPG_RT.ldb'), database2k3Bytes(), 'ldb', flagHints(undefined, 'windows-1252'))
+    const context = resolveFileContext(
+      join(directory, 'RPG_RT.ldb'),
+      database2k3Bytes(),
+      'ldb',
+      flagHints(undefined, 'windows-1252'),
+    )
     expect(context).toMatchObject({ encoding: 'cp1252', encodingSource: 'flag' })
   })
 
   it('rejects an unknown encoding hint', () => {
     const directory = createDirectory()
-    expect(() => resolveFileContext(join(directory, 'RPG_RT.ldb'), database2k3Bytes(), 'ldb', flagHints(undefined, 'not-an-encoding'))).toThrow('Unknown encoding')
+    expect(() =>
+      resolveFileContext(
+        join(directory, 'RPG_RT.ldb'),
+        database2k3Bytes(),
+        'ldb',
+        flagHints(undefined, 'not-an-encoding'),
+      ),
+    ).toThrow('Unknown encoding')
   })
 
   it('prefers the ini hint over detection', () => {
     const directory = createDirectory()
     writeFileSync(join(directory, 'RPG_RT.ini'), '[EasyRPG]\nEncoding=1252\n')
-    const context = resolveFileContext(join(directory, 'RPG_RT.ldb'), japaneseDatabaseBytes(), 'ldb')
+    const context = resolveFileContext(
+      join(directory, 'RPG_RT.ldb'),
+      japaneseDatabaseBytes(),
+      'ldb',
+    )
     expect(context).toMatchObject({ encoding: 'cp1252', encodingSource: 'ini' })
   })
 
   it('detects the encoding from the database sample', () => {
     const directory = createDirectory()
-    const context = resolveFileContext(join(directory, 'RPG_RT.ldb'), japaneseDatabaseBytes(), 'ldb')
+    const context = resolveFileContext(
+      join(directory, 'RPG_RT.ldb'),
+      japaneseDatabaseBytes(),
+      'ldb',
+    )
     expect(context).toMatchObject({ encoding: 'cp932', encodingSource: 'detected' })
   })
 
@@ -98,7 +122,7 @@ describe('encoding resolution', () => {
     const directory = createDirectory()
     const warnings: string[] = []
     const context = resolveFileContext(join(directory, 'Map0001.lmu'), map2kBytes(), 'lmu', {
-      onWarning: message => warnings.push(message),
+      onWarning: (message) => warnings.push(message),
     })
     expect(context).toMatchObject({ encoding: 'cp1252', encodingSource: 'fallback' })
     expect(warnings).toContainEqual(expect.stringContaining('cp1252'))
@@ -107,7 +131,11 @@ describe('encoding resolution', () => {
   it('prefers the codepage an EasyRPG save carries over every non-flag rung', () => {
     const directory = createDirectory()
     writeFileSync(join(directory, 'RPG_RT.ini'), '[EasyRPG]\nEncoding=1252\n')
-    const context = resolveFileContext(join(directory, 'Save01.lsd'), saveBytesWithCodepage(932), 'lsd')
+    const context = resolveFileContext(
+      join(directory, 'Save01.lsd'),
+      saveBytesWithCodepage(932),
+      'lsd',
+    )
     expect(context).toMatchObject({ encoding: 'cp932', encodingSource: 'save' })
   })
 
@@ -115,9 +143,14 @@ describe('encoding resolution', () => {
     const directory = createDirectory()
     writeFileSync(join(directory, 'RPG_RT.ini'), '[EasyRPG]\nEncoding=1252\n')
     const warnings: string[] = []
-    const context = resolveFileContext(join(directory, 'Save01.lsd'), saveBytesWithCodepage(65533), 'lsd', {
-      onWarning: message => warnings.push(message),
-    })
+    const context = resolveFileContext(
+      join(directory, 'Save01.lsd'),
+      saveBytesWithCodepage(65533),
+      'lsd',
+      {
+        onWarning: (message) => warnings.push(message),
+      },
+    )
     expect(context).toMatchObject({ encoding: 'cp1252', encodingSource: 'ini' })
     expect(warnings).toContainEqual(expect.stringContaining('unknown codepage 65533'))
   })

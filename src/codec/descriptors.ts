@@ -20,21 +20,21 @@ export type ScalarKind = 'berInt' | 'boolean' | 'int8' | 'uint8' | 'int16' | 'ui
 
 export type VectorElementKind = 'boolean' | 'uint8' | 'int16' | 'int32' | 'uint32'
 
-export type FieldCodec
-  = | { kind: 'scalar', scalar: ScalarKind }
-    | { kind: 'string' }
-    | { kind: 'vector', element: VectorElementKind }
-    | { kind: 'stringVector' }
-    | { kind: 'berIntList' }
-    | { kind: 'dbBitArray' }
-    | { kind: 'flags', flagSet: string }
-    | { kind: 'record', record: string }
-    | { kind: 'rawField', record: string }
-    | { kind: 'array', record: string }
-    | { kind: 'eventCommands' }
-    | { kind: 'moveCommands' }
-    | { kind: 'databaseVersion' }
-    | { kind: 'emptyBlock' }
+export type FieldCodec =
+  | { kind: 'scalar'; scalar: ScalarKind }
+  | { kind: 'string' }
+  | { kind: 'vector'; element: VectorElementKind }
+  | { kind: 'stringVector' }
+  | { kind: 'berIntList' }
+  | { kind: 'dbBitArray' }
+  | { kind: 'flags'; flagSet: string }
+  | { kind: 'record'; record: string }
+  | { kind: 'rawField'; record: string }
+  | { kind: 'array'; record: string }
+  | { kind: 'eventCommands' }
+  | { kind: 'moveCommands' }
+  | { kind: 'databaseVersion' }
+  | { kind: 'emptyBlock' }
 
 export type DefaultScalar = number | boolean | string | number[]
 

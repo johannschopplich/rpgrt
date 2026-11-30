@@ -7,7 +7,13 @@ import { afterEach, describe, expect, it } from 'vitest'
 import { extractGame } from '../src/commands/extract.ts'
 import { injectDump } from '../src/commands/inject.ts'
 import { createTranscoder } from '../src/encoding.ts'
-import { decodeMapUnit, defaultRecord, encodeDatabase, encodeMapUnit, encodeTreeMap } from '../src/index.ts'
+import {
+  decodeMapUnit,
+  defaultRecord,
+  encodeDatabase,
+  encodeMapUnit,
+  encodeTreeMap,
+} from '../src/index.ts'
 
 const temporaryDirectories: string[] = []
 
@@ -106,7 +112,7 @@ function readDump(filePath: string): Dump {
 }
 
 function setTranslation(dump: Dump, address: string, translation: string): void {
-  const unit = dump.units.find(entry => entry.address === address)
+  const unit = dump.units.find((entry) => entry.address === address)
   expect(unit, address).toBeDefined()
   unit!.translation = translation
 }
@@ -124,8 +130,8 @@ describe('extract', () => {
     })
     const dump = readDump(outputPath)
     expect(dump.engine).toBe('2k')
-    expect(dump.units.every(unit => unit.translation === '')).toBe(true)
-    const sources = new Map(dump.units.map(unit => [unit.address, unit.source]))
+    expect(dump.units.every((unit) => unit.translation === '')).toBe(true)
+    const sources = new Map(dump.units.map((unit) => [unit.address, unit.source]))
     expect(sources.get('ldb/actors/1/name')).toBe('Käthe')
     expect(sources.get('ldb/terms/victory')).toBe('Sieg!')
     expect(sources.get('lmt/maps/1/name')).toBe('Dorf')
@@ -138,24 +144,24 @@ describe('extract', () => {
     const gameDirectory = createGameDirectory()
     const splitDirectory = join(createDirectory(), 'strings')
     const splitResult = extractGame(gameDirectory, { output: splitDirectory, isSplit: true })
-    expect(splitResult.outputPaths.map(path => path.split('/').pop()).sort()).toEqual(
-      ['Map0001.lmu.json', 'RPG_RT.ldb.json', 'RPG_RT.lmt.json'],
-    )
+    expect(splitResult.outputPaths.map((path) => path.split('/').pop()).sort()).toEqual([
+      'Map0001.lmu.json',
+      'RPG_RT.ldb.json',
+      'RPG_RT.lmt.json',
+    ])
   })
 
   it('writes po catalogs following the lcftrans file split', () => {
     const gameDirectory = createGameDirectory()
     const poDirectory = join(createDirectory(), 'po')
     const poResult = extractGame(gameDirectory, { output: poDirectory, isPo: true })
-    expect(poResult.outputPaths.map(path => path.split('/').pop()).sort()).toEqual(
-      [
-        'Map0001.po',
-        'RPG_RT.ldb.battle.po',
-        'RPG_RT.ldb.common.po',
-        'RPG_RT.ldb.po',
-        'RPG_RT.lmt.po',
-      ],
-    )
+    expect(poResult.outputPaths.map((path) => path.split('/').pop()).sort()).toEqual([
+      'Map0001.po',
+      'RPG_RT.ldb.battle.po',
+      'RPG_RT.ldb.common.po',
+      'RPG_RT.ldb.po',
+      'RPG_RT.lmt.po',
+    ])
     const termsCatalog = readFileSync(join(poDirectory, 'RPG_RT.ldb.po'), 'utf8')
     expect(termsCatalog).toContain('msgctxt "actors.name"\nmsgid "Käthe"')
     const mapCatalog = readFileSync(join(poDirectory, 'Map0001.po'), 'utf8')
@@ -187,8 +193,13 @@ describe('inject', () => {
     expect(readdirSync(gameDirectory).sort()).toEqual(fileNamesBefore)
 
     const transcoder = createTranscoder('cp1252')
-    const mapUnit = decodeMapUnit(new Uint8Array(readFileSync(join(gameDirectory, 'Map0001.lmu'))), { engine: '2k', transcoder })
-    expect(mapUnit.events[0]!.pages[0]!.eventCommands.map(entry => [entry.code, entry.string])).toEqual([
+    const mapUnit = decodeMapUnit(
+      new Uint8Array(readFileSync(join(gameDirectory, 'Map0001.lmu'))),
+      { engine: '2k', transcoder },
+    )
+    expect(
+      mapUnit.events[0]!.pages[0]!.eventCommands.map((entry) => [entry.code, entry.string]),
+    ).toEqual([
       [10110, 'Welcome'],
       [10140, 'Yes/No'],
       [20140, 'Yes'],
@@ -220,7 +231,7 @@ describe('inject', () => {
     expect(() => injectDump(gameDirectory, dumpPath)).toThrow('Nothing was written')
     expect(readFileSync(join(gameDirectory, 'Map0001.lmu'))).toEqual(mapBytesBefore)
     expect(readFileSync(join(gameDirectory, 'RPG_RT.lmt'))).toEqual(treeMapBytesBefore)
-    const leftoverNames = readdirSync(gameDirectory).filter(name => name.includes('.rpgrt-'))
+    const leftoverNames = readdirSync(gameDirectory).filter((name) => name.includes('.rpgrt-'))
     expect(leftoverNames).toEqual(['RPG_RT.lmt.rpgrt-bak'])
   })
 
@@ -241,7 +252,9 @@ describe('inject', () => {
     })
     expect(followUp.unitCount).toBeGreaterThan(0)
     const afterDump = readDump(join(splitDirectory, 'after', 'RPG_RT.ldb.json'))
-    expect(afterDump.units.find(unit => unit.address === 'ldb/actors/1/name')?.source).toBe('Kate')
+    expect(afterDump.units.find((unit) => unit.address === 'ldb/actors/1/name')?.source).toBe(
+      'Kate',
+    )
   })
 
   it('accepts split dumps that spell one codepage two ways', () => {
@@ -258,12 +271,7 @@ describe('inject', () => {
   })
 
   it.each([
-    [
-      'unknown address',
-      'ldb/actors/99/name',
-      'Ghost',
-      'no such unit',
-    ],
+    ['unknown address', 'ldb/actors/99/name', 'Ghost', 'no such unit'],
     [
       'unencodable text',
       'ldb/actors/1/name',
@@ -283,7 +291,7 @@ describe('inject', () => {
     const mapBytesBefore = readFileSync(join(gameDirectory, 'Map0001.lmu'))
 
     const dump = readDump(dumpPath)
-    if (dump.units.every(unit => unit.address !== address)) {
+    if (dump.units.every((unit) => unit.address !== address)) {
       dump.units.push({
         address,
         source: 'x',
@@ -318,14 +326,12 @@ describe('inject', () => {
     const dumpPath = join(createDirectory(), 'strings.json')
     extractGame(gameDirectory, { output: dumpPath })
     const dump = readDump(dumpPath)
-    const unit = dump.units.find(entry => entry.address === 'ldb/actors/1/name')!
+    const unit = dump.units.find((entry) => entry.address === 'ldb/actors/1/name')!
     unit.source = 'Somebody Else'
     unit.translation = 'Kate'
     writeFileSync(dumpPath, JSON.stringify(dump))
     const result = injectDump(gameDirectory, dumpPath)
-    expect(result.warnings).toEqual([
-      expect.stringContaining('source text differs'),
-    ])
+    expect(result.warnings).toEqual([expect.stringContaining('source text differs')])
     expect(result.appliedCount).toBe(1)
   })
 })
@@ -334,9 +340,11 @@ const PO_HEADER = 'msgid ""\nmsgstr ""\n"Content-Type: text/plain; charset=UTF-8
 
 function setPoMsgstr(poFilePath: string, address: string, escapedMsgstr: string): void {
   const lines = readFileSync(poFilePath, 'utf8').split('\n')
-  const referenceIndex = lines.findIndex(line => line === `#: ${address}`)
+  const referenceIndex = lines.findIndex((line) => line === `#: ${address}`)
   expect(referenceIndex, `#: ${address}`).toBeGreaterThan(-1)
-  const msgstrIndex = lines.findIndex((line, index) => index > referenceIndex && line.startsWith('msgstr'))
+  const msgstrIndex = lines.findIndex(
+    (line, index) => index > referenceIndex && line.startsWith('msgstr'),
+  )
   lines[msgstrIndex] = `msgstr "${escapedMsgstr}"`
   writeFileSync(poFilePath, lines.join('\n'))
 }
@@ -349,7 +357,11 @@ describe('inject from PO', () => {
 
     setPoMsgstr(join(poDirectory, 'RPG_RT.ldb.po'), 'ldb/actors/1/name', 'Kate')
     setPoMsgstr(join(poDirectory, 'RPG_RT.lmt.po'), 'lmt/maps/1/name', 'Village')
-    setPoMsgstr(join(poDirectory, 'Map0001.po'), 'lmu/1/events/1/pages/1/commands/0', 'Welcome\\nto the village')
+    setPoMsgstr(
+      join(poDirectory, 'Map0001.po'),
+      'lmu/1/events/1/pages/1/commands/0',
+      'Welcome\\nto the village',
+    )
 
     const result = injectDump(gameDirectory, poDirectory)
     expect(result.appliedCount).toBe(3)
@@ -361,7 +373,7 @@ describe('inject from PO', () => {
     const afterPath = join(createDirectory(), 'after.json')
     extractGame(gameDirectory, { output: afterPath })
     const afterDump = readDump(afterPath)
-    const sources = new Map(afterDump.units.map(unit => [unit.address, unit.source]))
+    const sources = new Map(afterDump.units.map((unit) => [unit.address, unit.source]))
     expect(sources.get('ldb/actors/1/name')).toBe('Kate')
     expect(sources.get('lmt/maps/1/name')).toBe('Village')
     expect(sources.get('lmu/1/events/1/pages/1/commands/0')).toBe('Welcome\nto the village')
@@ -383,7 +395,7 @@ describe('inject from PO', () => {
 
     const afterPath = join(createDirectory(), 'after.json')
     extractGame(gameDirectory, { output: afterPath })
-    const sources = new Map(readDump(afterPath).units.map(unit => [unit.address, unit.source]))
+    const sources = new Map(readDump(afterPath).units.map((unit) => [unit.address, unit.source]))
     expect(sources.get('ldb/actors/1/name')).toBe('Kate')
     expect(sources.get('ldb/actors/2/name')).toBe('Kate')
   })
@@ -401,7 +413,7 @@ describe('inject from PO', () => {
 
     const afterPath = join(createDirectory(), 'after.json')
     extractGame(gameDirectory, { output: afterPath })
-    const sources = new Map(readDump(afterPath).units.map(unit => [unit.address, unit.source]))
+    const sources = new Map(readDump(afterPath).units.map((unit) => [unit.address, unit.source]))
     expect(sources.get('ldb/actors/1/name')).toBe('Kate')
   })
 
@@ -417,7 +429,7 @@ describe('inject from PO', () => {
 
     const afterPath = join(createDirectory(), 'after.json')
     extractGame(gameDirectory, { output: afterPath })
-    const sources = new Map(readDump(afterPath).units.map(unit => [unit.address, unit.source]))
+    const sources = new Map(readDump(afterPath).units.map((unit) => [unit.address, unit.source]))
     expect(sources.get('lmu/1/events/1/pages/1/commands/0')).toBe('Welcome')
   })
 
@@ -458,15 +470,15 @@ describe('inject from PO', () => {
     const poDirectory = createDirectory()
     writeFileSync(
       join(poDirectory, 'RPG_RT.ldb.po'),
-      `${PO_HEADER}#: ldb/actors/1/name\nmsgid "Käthe"\nmsgstr "Kate"\n\n`
-      + `#: ldb/actors/1/name\nmsgid "Käthe"\nmsgstr "Kate"\n`,
+      `${PO_HEADER}#: ldb/actors/1/name\nmsgid "Käthe"\nmsgstr "Kate"\n\n` +
+        `#: ldb/actors/1/name\nmsgid "Käthe"\nmsgstr "Kate"\n`,
     )
     const result = injectDump(gameDirectory, poDirectory)
     expect(result.appliedCount).toBe(1)
 
     const afterPath = join(createDirectory(), 'after.json')
     extractGame(gameDirectory, { output: afterPath })
-    const sources = new Map(readDump(afterPath).units.map(unit => [unit.address, unit.source]))
+    const sources = new Map(readDump(afterPath).units.map((unit) => [unit.address, unit.source]))
     expect(sources.get('ldb/actors/1/name')).toBe('Kate')
   })
 
@@ -475,8 +487,8 @@ describe('inject from PO', () => {
     const poDirectory = createDirectory()
     writeFileSync(
       join(poDirectory, 'RPG_RT.ldb.po'),
-      `${PO_HEADER}#: ldb/actors/1/name\nmsgid "Käthe"\nmsgstr "Kate"\n\n`
-      + `#: ldb/actors/1/name\nmsgid "Käthe"\nmsgstr "Kathy"\n`,
+      `${PO_HEADER}#: ldb/actors/1/name\nmsgid "Käthe"\nmsgstr "Kate"\n\n` +
+        `#: ldb/actors/1/name\nmsgid "Käthe"\nmsgstr "Kathy"\n`,
     )
     expect(() => injectDump(gameDirectory, poDirectory)).toThrow('conflicting')
   })
@@ -494,7 +506,7 @@ describe('inject from PO', () => {
 
     const afterPath = join(createDirectory(), 'after.json')
     extractGame(gameDirectory, { output: afterPath })
-    const sources = new Map(readDump(afterPath).units.map(unit => [unit.address, unit.source]))
+    const sources = new Map(readDump(afterPath).units.map((unit) => [unit.address, unit.source]))
     expect(sources.get('ldb/actors/1/name')).toBe('Käthe')
   })
 
@@ -511,20 +523,20 @@ describe('inject from PO', () => {
     const poDirectory = createDirectory()
     writeFileSync(
       join(poDirectory, 'Map0001.po'),
-      'msgid ""\nmsgstr ""\n'
-      + '"Project-Id-Version: Game 1.0\\n"\n'
-      + '"Content-Type: text/plain; charset=UTF-8\\n"\n'
-      + '"X-Generator: Poedit 3.4\\n"\n\n'
-      + '#: lmu/1/events/1/pages/1/commands/0\n'
-      + 'msgid ""\n"Willkommen\\n"\n"im Dorf"\n'
-      + 'msgstr ""\n"Welcome\\n"\n"to the village"\n',
+      'msgid ""\nmsgstr ""\n' +
+        '"Project-Id-Version: Game 1.0\\n"\n' +
+        '"Content-Type: text/plain; charset=UTF-8\\n"\n' +
+        '"X-Generator: Poedit 3.4\\n"\n\n' +
+        '#: lmu/1/events/1/pages/1/commands/0\n' +
+        'msgid ""\n"Willkommen\\n"\n"im Dorf"\n' +
+        'msgstr ""\n"Welcome\\n"\n"to the village"\n',
     )
     const result = injectDump(gameDirectory, poDirectory)
     expect(result.appliedCount).toBe(1)
 
     const afterPath = join(createDirectory(), 'after.json')
     extractGame(gameDirectory, { output: afterPath })
-    const sources = new Map(readDump(afterPath).units.map(unit => [unit.address, unit.source]))
+    const sources = new Map(readDump(afterPath).units.map((unit) => [unit.address, unit.source]))
     expect(sources.get('lmu/1/events/1/pages/1/commands/0')).toBe('Welcome\nto the village')
   })
 
@@ -533,15 +545,15 @@ describe('inject from PO', () => {
     const poDirectory = createDirectory()
     writeFileSync(
       join(poDirectory, 'RPG_RT.ldb.po'),
-      `${PO_HEADER}#| msgid "Kaethe"\n#: ldb/actors/1/name\nmsgid "Käthe"\nmsgstr "Kate"\n\n`
-      + '#~ msgid "Alt"\n#~ msgstr "veraltet"\n',
+      `${PO_HEADER}#| msgid "Kaethe"\n#: ldb/actors/1/name\nmsgid "Käthe"\nmsgstr "Kate"\n\n` +
+        '#~ msgid "Alt"\n#~ msgstr "veraltet"\n',
     )
     const result = injectDump(gameDirectory, poDirectory)
     expect(result.appliedCount).toBe(1)
 
     const afterPath = join(createDirectory(), 'after.json')
     extractGame(gameDirectory, { output: afterPath })
-    const sources = new Map(readDump(afterPath).units.map(unit => [unit.address, unit.source]))
+    const sources = new Map(readDump(afterPath).units.map((unit) => [unit.address, unit.source]))
     expect(sources.get('ldb/actors/1/name')).toBe('Kate')
   })
 
@@ -569,8 +581,8 @@ describe('inject from PO', () => {
     const poDirectory = createDirectory()
     writeFileSync(
       join(poDirectory, 'RPG_RT.ldb.po'),
-      `${PO_HEADER}#: ldb/actors/1/name\n#: ldb/actors/2/name\nmsgid "Käthe"\nmsgstr ""\n\n`
-      + `#: ldb/terms/victory\nmsgid "Sieg!"\nmsgstr "Victory!"\n`,
+      `${PO_HEADER}#: ldb/actors/1/name\n#: ldb/actors/2/name\nmsgid "Käthe"\nmsgstr ""\n\n` +
+        `#: ldb/terms/victory\nmsgid "Sieg!"\nmsgstr "Victory!"\n`,
     )
     const result = injectDump(gameDirectory, poDirectory)
     expect(result.appliedCount).toBe(1)

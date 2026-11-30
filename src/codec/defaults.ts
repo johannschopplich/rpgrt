@@ -12,22 +12,15 @@ export function resolveDefault(field: FieldDescriptor, engine: EngineVersion): u
     if (typeof declaredDefault === 'object' && !Array.isArray(declaredDefault)) {
       // Engine-split defaults and expanded flag sets share this object slot;
       // the `2k` key disambiguates only because no flag set has a bit named `2k`.
-      if (!('2k' in declaredDefault))
-        return { ...declaredDefault }
+      if (!('2k' in declaredDefault)) return { ...declaredDefault }
       const value = (declaredDefault as EngineSplitDefault)[engine]
-      return Array.isArray(value)
-        ? [...value]
-        : value
+      return Array.isArray(value) ? [...value] : value
     }
-    return Array.isArray(declaredDefault)
-      ? [...declaredDefault]
-      : declaredDefault
+    return Array.isArray(declaredDefault) ? [...declaredDefault] : declaredDefault
   }
   switch (field.codec.kind) {
     case 'scalar':
-      return field.codec.scalar === 'boolean'
-        ? false
-        : 0
+      return field.codec.scalar === 'boolean' ? false : 0
     case 'string':
       return ''
     case 'vector':
@@ -52,16 +45,14 @@ export function resolveDefault(field: FieldDescriptor, engine: EngineVersion): u
 
 export function defaultFlags(flagSetName: string): Record<string, boolean> {
   const flags: Record<string, boolean> = {}
-  for (const bit of FLAG_SETS[flagSetName]!)
-    flags[bit.key] = false
+  for (const bit of FLAG_SETS[flagSetName]!) flags[bit.key] = false
   return flags
 }
 
 export function defaultRecord(recordName: string, engine: EngineVersion): Record<string, unknown> {
   const record: Record<string, unknown> = {}
   for (const field of RECORD_DESCRIPTORS[recordName]!.fields) {
-    if (field.codec.kind === 'emptyBlock')
-      continue
+    if (field.codec.kind === 'emptyBlock') continue
     record[field.key] = resolveDefault(field, engine)
   }
   return record
@@ -74,26 +65,29 @@ export function defaultRecord(recordName: string, engine: EngineVersion): Record
  * which `-0 === 0`. Scoped to scalar doubles; no other field type
  * carries a `-0.0`/`NaN` distinction on the wire.
  */
-export function isDefaultFieldValue(codec: FieldCodec, value: unknown, defaultValue: unknown): boolean {
-  if (codec.kind === 'scalar' && codec.scalar === 'double')
-    return Object.is(value, defaultValue)
+export function isDefaultFieldValue(
+  codec: FieldCodec,
+  value: unknown,
+  defaultValue: unknown,
+): boolean {
+  if (codec.kind === 'scalar' && codec.scalar === 'double') return Object.is(value, defaultValue)
   return deepEquals(value, defaultValue)
 }
 
 export function deepEquals(left: unknown, right: unknown): boolean {
-  if (left === right)
-    return true
+  if (left === right) return true
   if (Array.isArray(left) && Array.isArray(right)) {
-    return left.length === right.length
-      && left.every((element, index) => deepEquals(element, right[index]))
+    return (
+      left.length === right.length &&
+      left.every((element, index) => deepEquals(element, right[index]))
+    )
   }
   if (typeof left === 'object' && typeof right === 'object' && left !== null && right !== null) {
-    const keys = new Set([
-      ...Object.keys(left),
-      ...Object.keys(right),
-    ])
+    const keys = new Set([...Object.keys(left), ...Object.keys(right)])
     for (const key of keys) {
-      if (!deepEquals((left as Record<string, unknown>)[key], (right as Record<string, unknown>)[key]))
+      if (
+        !deepEquals((left as Record<string, unknown>)[key], (right as Record<string, unknown>)[key])
+      )
         return false
     }
     return true

@@ -53,8 +53,7 @@ function removeControlChars(text: string): string {
   let cleanedText = ''
   for (const char of text) {
     const codePoint = char.codePointAt(0)!
-    if (codePoint > 0x1F && codePoint !== 0x7F)
-      cleanedText += char
+    if (codePoint > 0x1f && codePoint !== 0x7f) cleanedText += char
   }
   return cleanedText
 }
@@ -67,11 +66,9 @@ function removeControlChars(text: string): string {
 export function collectControlCodes(text: string): string[] {
   const codes: string[] = []
   for (let index = 0; index < text.length; index++) {
-    if (text[index] !== '\\')
-      continue
+    if (text[index] !== '\\') continue
     const commandChar = text[index + 1]
-    if (commandChar === undefined)
-      continue
+    if (commandChar === undefined) continue
     if (commandChar === '\\') {
       index++
       continue
@@ -79,8 +76,7 @@ export function collectControlCodes(text: string): string[] {
     let codeEnd = index + 2
     if (text[codeEnd] === '[') {
       const closingBracket = text.indexOf(']', codeEnd)
-      if (closingBracket !== -1)
-        codeEnd = closingBracket + 1
+      if (closingBracket !== -1) codeEnd = closingBracket + 1
     }
     codes.push(text.slice(index, codeEnd))
     index = codeEnd - 1
@@ -90,8 +86,7 @@ export function collectControlCodes(text: string): string[] {
 
 const LIBLCF_NAME_BY_FIELD_KEY = new Map<string, string>()
 for (const record of Object.values(RECORD_DESCRIPTORS)) {
-  for (const field of record.fields)
-    LIBLCF_NAME_BY_FIELD_KEY.set(field.key, field.liblcfName)
+  for (const field of record.fields) LIBLCF_NAME_BY_FIELD_KEY.set(field.key, field.liblcfName)
 }
 
 /** liblcf field name for msgctxt – lcftrans matches on it verbatim. */
@@ -100,31 +95,11 @@ function toLiblcfName(fieldKey: string): string {
 }
 
 const DATABASE_TEXT_FIELDS: [arrayKey: string, fieldKeys: string[]][] = [
-  [
-    'actors',
-    ['name', 'title', 'skillName'],
-  ],
-  [
-    'classes',
-    ['name'],
-  ],
-  [
-    'skills',
-    [
-      'name',
-      'description',
-      'usingMessage1',
-      'usingMessage2',
-    ],
-  ],
-  [
-    'items',
-    ['name', 'description'],
-  ],
-  [
-    'enemies',
-    ['name'],
-  ],
+  ['actors', ['name', 'title', 'skillName']],
+  ['classes', ['name']],
+  ['skills', ['name', 'description', 'usingMessage1', 'usingMessage2']],
+  ['items', ['name', 'description']],
+  ['enemies', ['name']],
   [
     'states',
     [
@@ -138,20 +113,21 @@ const DATABASE_TEXT_FIELDS: [arrayKey: string, fieldKeys: string[]][] = [
   ],
 ]
 
-const TERMS_STRING_KEYS = RECORD_DESCRIPTORS.Terms!.fields
-  .filter(field => field.codec.kind === 'string')
-  .map(field => field.key)
+const TERMS_STRING_KEYS = RECORD_DESCRIPTORS.Terms!.fields.filter(
+  (field) => field.codec.kind === 'string',
+).map((field) => field.key)
 
 export function collectDatabaseUnits(database: Database, fileName: string): CollectedUnit[] {
   const units: CollectedUnit[] = []
 
   for (const [arrayKey, fieldKeys] of DATABASE_TEXT_FIELDS) {
-    const elements = (database as unknown as Record<string, unknown>)[arrayKey] as Record<string, unknown>[] | undefined
+    const elements = (database as unknown as Record<string, unknown>)[arrayKey] as
+      | Record<string, unknown>[]
+      | undefined
     for (const element of elements ?? []) {
       for (const fieldKey of fieldKeys) {
         const value = element[fieldKey]
-        if (typeof value !== 'string' || value.length === 0)
-          continue
+        if (typeof value !== 'string' || value.length === 0) continue
         units.push({
           address: `ldb/${arrayKey}/${element.id}/${fieldKey}`,
           source: removeControlChars(value),
@@ -160,7 +136,7 @@ export function collectDatabaseUnits(database: Database, fileName: string): Coll
           fileName,
           catalog: 'terms',
           expectedLineCount: 1,
-          applyTranslation: lines => (element[fieldKey] = lines[0]!),
+          applyTranslation: (lines) => (element[fieldKey] = lines[0]!),
         })
       }
     }
@@ -169,8 +145,7 @@ export function collectDatabaseUnits(database: Database, fileName: string): Coll
   const terms = database.terms as unknown as Record<string, unknown>
   for (const fieldKey of TERMS_STRING_KEYS) {
     const value = terms[fieldKey]
-    if (typeof value !== 'string' || value.length === 0)
-      continue
+    if (typeof value !== 'string' || value.length === 0) continue
     units.push({
       address: `ldb/terms/${fieldKey}`,
       source: removeControlChars(value),
@@ -179,33 +154,55 @@ export function collectDatabaseUnits(database: Database, fileName: string): Coll
       fileName,
       catalog: 'terms',
       expectedLineCount: 1,
-      applyTranslation: lines => (terms[fieldKey] = lines[0]!),
+      applyTranslation: (lines) => (terms[fieldKey] = lines[0]!),
     })
   }
 
   for (const commonEvent of database.commonevents)
-    units.push(...collectCommandUnits(commonEvent.eventCommands, `ldb/commonevents/${commonEvent.id}`, `ID ${commonEvent.id}`, fileName, 'common'))
+    units.push(
+      ...collectCommandUnits(
+        commonEvent.eventCommands,
+        `ldb/commonevents/${commonEvent.id}`,
+        `ID ${commonEvent.id}`,
+        fileName,
+        'common',
+      ),
+    )
 
   for (const troop of database.troops) {
     for (const page of troop.pages)
-      units.push(...collectCommandUnits(page.eventCommands, `ldb/troops/${troop.id}/pages/${page.id}`, `ID ${troop.id}, Page ${page.id}`, fileName, 'battle'))
+      units.push(
+        ...collectCommandUnits(
+          page.eventCommands,
+          `ldb/troops/${troop.id}/pages/${page.id}`,
+          `ID ${troop.id}, Page ${page.id}`,
+          fileName,
+          'battle',
+        ),
+      )
   }
 
   return units
 }
 
-export function collectMapUnits(mapUnit: MapUnit, mapId: number, fileName: string): CollectedUnit[] {
+export function collectMapUnits(
+  mapUnit: MapUnit,
+  mapId: number,
+  fileName: string,
+): CollectedUnit[] {
   const units: CollectedUnit[] = []
   for (const event of mapUnit.events) {
     for (const page of event.pages) {
-      units.push(...collectCommandUnits(
-        page.eventCommands,
-        `lmu/${mapId}/events/${event.id}/pages/${page.id}`,
-        `ID ${event.id}, Page ${page.id}`,
-        fileName,
-        'map',
-        `, Pos (${event.x},${event.y})`,
-      ))
+      units.push(
+        ...collectCommandUnits(
+          page.eventCommands,
+          `lmu/${mapId}/events/${event.id}/pages/${page.id}`,
+          `ID ${event.id}, Page ${page.id}`,
+          fileName,
+          'map',
+          `, Pos (${event.x},${event.y})`,
+        ),
+      )
     }
   }
   return units
@@ -214,8 +211,7 @@ export function collectMapUnits(mapUnit: MapUnit, mapId: number, fileName: strin
 export function collectTreeMapUnits(treeMap: TreeMap, fileName: string): CollectedUnit[] {
   const units: CollectedUnit[] = []
   treeMap.maps.forEach((mapInfo) => {
-    if (mapInfo.type !== TreeMapMapType.map || mapInfo.name.length === 0)
-      return
+    if (mapInfo.type !== TreeMapMapType.map || mapInfo.name.length === 0) return
     units.push({
       address: `lmt/maps/${mapInfo.id}/name`,
       source: removeControlChars(mapInfo.name),
@@ -223,7 +219,7 @@ export function collectTreeMapUnits(treeMap: TreeMap, fileName: string): Collect
       fileName,
       catalog: 'lmt',
       expectedLineCount: 1,
-      applyTranslation: lines => (mapInfo.name = lines[0]!),
+      applyTranslation: (lines) => (mapInfo.name = lines[0]!),
     })
   })
   return units
@@ -235,12 +231,13 @@ function scanChoiceOptionIndices(commands: EventCommand[], choiceIndex: number):
   const optionIndices: number[] = []
   for (let scanIndex = choiceIndex + 1; scanIndex < commands.length; scanIndex++) {
     const scannedCommand = commands[scanIndex]!
-    if (scannedCommand.indent !== choiceIndent)
-      continue
-    if (scannedCommand.code === SHOW_CHOICE_OPTION && (scannedCommand.parameters[0] ?? 0) < MAX_CHOICE_OPTIONS)
+    if (scannedCommand.indent !== choiceIndent) continue
+    if (
+      scannedCommand.code === SHOW_CHOICE_OPTION &&
+      (scannedCommand.parameters[0] ?? 0) < MAX_CHOICE_OPTIONS
+    )
       optionIndices.push(scanIndex)
-    else if (scannedCommand.code === SHOW_CHOICE_END)
-      break
+    else if (scannedCommand.code === SHOW_CHOICE_END) break
   }
   return optionIndices
 }
@@ -265,7 +262,7 @@ function collectCommandUnits(
   let message: MessageBuffer | undefined
 
   const flushMessage = (): void => {
-    if (message !== undefined && message.lines.some(line => line.length > 0)) {
+    if (message !== undefined && message.lines.some((line) => line.length > 0)) {
       const { startIndex, indent, lines } = message
       const lineCount = lines.length
       // Earlier applies can splice this list, so every position is recomputed
@@ -275,10 +272,7 @@ function collectCommandUnits(
       units.push({
         address: `${addressPrefix}/commands/${startIndex}`,
         source: lines.join('\n'),
-        info: [
-          lineInfo(startIndex),
-          ...message.info,
-        ],
+        info: [lineInfo(startIndex), ...message.info],
         fileName,
         catalog,
         applyTranslation: (translatedLines) => {
@@ -286,16 +280,18 @@ function collectCommandUnits(
           for (let offset = 0; offset < Math.min(lineCount, translatedLines.length); offset++)
             commands[anchorIndex + offset]!.string = translatedLines[offset]!
           if (translatedLines.length > lineCount) {
-            const addedCommands = translatedLines.slice(lineCount).map(line => ({
+            const addedCommands = translatedLines.slice(lineCount).map((line) => ({
               code: SHOW_MESSAGE_CONTINUATION,
               indent,
               string: line,
               parameters: [],
             }))
             commands.splice(anchorIndex + lineCount, 0, ...addedCommands)
-          }
-          else if (translatedLines.length < lineCount) {
-            commands.splice(anchorIndex + translatedLines.length, lineCount - translatedLines.length)
+          } else if (translatedLines.length < lineCount) {
+            commands.splice(
+              anchorIndex + translatedLines.length,
+              lineCount - translatedLines.length,
+            )
           }
         },
       })
@@ -303,22 +299,23 @@ function collectCommandUnits(
     message = undefined
   }
 
-  const pushSingleLine = (index: number, source: string, context: string | undefined, extraInfo: string): void => {
-    if (source.length === 0)
-      return
+  const pushSingleLine = (
+    index: number,
+    source: string,
+    context: string | undefined,
+    extraInfo: string,
+  ): void => {
+    if (source.length === 0) return
     const command = commands[index]!
     units.push({
       address: `${addressPrefix}/commands/${index}`,
       source,
       context,
-      info: [
-        lineInfo(index),
-        extraInfo,
-      ],
+      info: [lineInfo(index), extraInfo],
       fileName,
       catalog,
       expectedLineCount: 1,
-      applyTranslation: lines => (command.string = lines[0]!),
+      applyTranslation: (lines) => (command.string = lines[0]!),
     })
   }
 
@@ -330,29 +327,34 @@ function collectCommandUnits(
         message = {
           startIndex: index,
           indent: command.indent,
-          lines: [
-            removeControlChars(command.string),
-          ],
+          lines: [removeControlChars(command.string)],
           info: [],
         }
         break
       }
       case SHOW_MESSAGE_CONTINUATION: {
-        if (message !== undefined && index === message.startIndex + message.lines.length && command.indent === message.indent)
+        if (
+          message !== undefined &&
+          index === message.startIndex + message.lines.length &&
+          command.indent === message.indent
+        )
           message.lines.push(removeControlChars(command.string))
-        else
-          flushMessage()
+        else flushMessage()
         break
       }
       case SHOW_CHOICE: {
         const optionIndices = scanChoiceOptionIndices(commands, index)
-        const options = optionIndices.map(optionIndex => removeControlChars(commands[optionIndex]!.string))
-        const isEmbedded = message !== undefined && message.lines.some(line => line.length > 0)
-          && options.length + message.lines.length <= LINES_PER_MESSAGE
+        const options = optionIndices.map((optionIndex) =>
+          removeControlChars(commands[optionIndex]!.string),
+        )
+        const isEmbedded =
+          message !== undefined &&
+          message.lines.some((line) => line.length > 0) &&
+          options.length + message.lines.length <= LINES_PER_MESSAGE
         if (isEmbedded)
           message!.info.push(`Contains choice at line ${index + 1} (${options.length} options)`)
         flushMessage()
-        if (options.some(option => option.length > 0)) {
+        if (options.some((option) => option.length > 0)) {
           const originalJoined = options.join('/')
           units.push({
             address: `${addressPrefix}/commands/${index}`,
@@ -370,10 +372,12 @@ function collectCommandUnits(
             // and its option positions are re-scanned when applying.
             applyTranslation: (lines) => {
               const currentIndices = scanChoiceOptionIndices(commands, commands.indexOf(command))
-              currentIndices.forEach((optionIndex, optionOffset) => (commands[optionIndex]!.string = lines[optionOffset]!))
+              currentIndices.forEach(
+                (optionIndex, optionOffset) =>
+                  (commands[optionIndex]!.string = lines[optionOffset]!),
+              )
               // RPG_RT also stores the options slash-joined on the `ShowChoice` command itself.
-              if (command.string === originalJoined)
-                command.string = lines.join('/')
+              if (command.string === originalJoined) command.string = lines.join('/')
             },
           })
         }
@@ -381,18 +385,33 @@ function collectCommandUnits(
       }
       case CHANGE_HERO_NAME: {
         flushMessage()
-        pushSingleLine(index, removeControlChars(command.string), 'actors.name', `ChangeHeroName (Actor ${command.parameters[0] ?? 0})`)
+        pushSingleLine(
+          index,
+          removeControlChars(command.string),
+          'actors.name',
+          `ChangeHeroName (Actor ${command.parameters[0] ?? 0})`,
+        )
         break
       }
       case CHANGE_HERO_TITLE: {
         flushMessage()
-        pushSingleLine(index, removeControlChars(command.string), 'actors.title', `ChangeHeroTitle (Actor ${command.parameters[0] ?? 0})`)
+        pushSingleLine(
+          index,
+          removeControlChars(command.string),
+          'actors.title',
+          `ChangeHeroTitle (Actor ${command.parameters[0] ?? 0})`,
+        )
         break
       }
       case CONDITIONAL_BRANCH: {
         flushMessage()
         if (command.parameters[0] === 5 && command.parameters[2] === 1)
-          pushSingleLine(index, removeControlChars(command.string), 'actors.name', `Condition (Actor Name = ${removeControlChars(command.string)})`)
+          pushSingleLine(
+            index,
+            removeControlChars(command.string),
+            'actors.name',
+            `Condition (Actor Name = ${removeControlChars(command.string)})`,
+          )
         break
       }
       case MANIAC_SHOW_STRING_PICTURE: {
@@ -400,15 +419,12 @@ function collectCommandUnits(
         const tokens = command.string.split('\x01')
         if (tokens.length >= 4) {
           const lines = tokens[1]!.split('\n').map(removeControlChars)
-          if (lines.some(line => line.length > 0)) {
+          if (lines.some((line) => line.length > 0)) {
             units.push({
               address: `${addressPrefix}/commands/${index}`,
               source: lines.join('\n'),
               context: 'strpic',
-              info: [
-                lineInfo(index),
-                'Show String Picture',
-              ],
+              info: [lineInfo(index), 'Show String Picture'],
               fileName,
               catalog,
               applyTranslation: (translatedLines) => {

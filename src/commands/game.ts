@@ -36,10 +36,12 @@ export interface LoadedGame {
 export function withFileContext<T>(fileName: string, run: () => T): T {
   try {
     return run()
-  }
-  catch (error) {
+  } catch (error) {
     if (error instanceof LcfError)
-      throw new LcfError(`${fileName}: ${error.rawMessage}`, { path: error.path, offset: error.offset })
+      throw new LcfError(`${fileName}: ${error.rawMessage}`, {
+        path: error.path,
+        offset: error.offset,
+      })
     throw error
   }
 }
@@ -48,7 +50,7 @@ export function toCatalogContext(game: LoadedGame): CatalogContext {
   return {
     databaseFileName: game.databaseFileName,
     treeMapFileName: game.treeMapFileName,
-    mapFileNames: game.maps.map(map => map.fileName),
+    mapFileNames: game.maps.map((map) => map.fileName),
   }
 }
 
@@ -56,8 +58,7 @@ export function collectGameUnits(game: LoadedGame): CollectedUnit[] {
   const units = collectDatabaseUnits(game.database, game.databaseFileName)
   if (game.treeMap !== undefined)
     units.push(...collectTreeMapUnits(game.treeMap, game.treeMapFileName!))
-  for (const map of game.maps)
-    units.push(...collectMapUnits(map.mapUnit, map.mapId, map.fileName))
+  for (const map of game.maps) units.push(...collectMapUnits(map.mapUnit, map.mapId, map.fileName))
   return units
 }
 
@@ -65,34 +66,47 @@ export function loadGame(directory: string, inputs: ResolveInputs = {}): LoadedG
   if (!statSync(directory, { throwIfNoEntry: false })?.isDirectory())
     throw new LcfError(`Not a directory: ${directory}`)
   const entryNames = readdirSync(directory)
-  const databaseFileName = entryNames.find(name => name.toLowerCase() === 'rpg_rt.ldb')
+  const databaseFileName = entryNames.find((name) => name.toLowerCase() === 'rpg_rt.ldb')
   if (databaseFileName === undefined)
     throw new LcfError(`No RPG_RT.ldb in ${directory} – not an RPG Maker game directory`)
 
   const databasePath = join(directory, databaseFileName)
   const databaseBytes = new Uint8Array(readFileSync(databasePath))
   // Resolution warnings concern the database the context is derived from.
-  const { engine, engineSource, encoding, encodingSource } = resolveFileContext(databasePath, databaseBytes, 'ldb', {
-    ...inputs,
-    onWarning: message => inputs.onWarning?.(`${databaseFileName}: ${message}`),
-  })
+  const { engine, engineSource, encoding, encodingSource } = resolveFileContext(
+    databasePath,
+    databaseBytes,
+    'ldb',
+    {
+      ...inputs,
+      onWarning: (message) => inputs.onWarning?.(`${databaseFileName}: ${message}`),
+    },
+  )
   const transcoder = createTranscoder(encoding)
   const codecOptionsFor = (fileName: string): Parameters<typeof decodeDatabase>[1] => ({
     engine,
     transcoder,
-    onWarning: message => inputs.onWarning?.(`${fileName}: ${message}`),
+    onWarning: (message) => inputs.onWarning?.(`${fileName}: ${message}`),
   })
 
-  const database = withFileContext(databaseFileName, () => decodeDatabase(databaseBytes, codecOptionsFor(databaseFileName)))
+  const database = withFileContext(databaseFileName, () =>
+    decodeDatabase(databaseBytes, codecOptionsFor(databaseFileName)),
+  )
 
-  const treeMapFileName = entryNames.find(name => name.toLowerCase() === 'rpg_rt.lmt')
-  const treeMap = treeMapFileName === undefined
-    ? undefined
-    : withFileContext(treeMapFileName, () => decodeTreeMap(new Uint8Array(readFileSync(join(directory, treeMapFileName))), codecOptionsFor(treeMapFileName)))
+  const treeMapFileName = entryNames.find((name) => name.toLowerCase() === 'rpg_rt.lmt')
+  const treeMap =
+    treeMapFileName === undefined
+      ? undefined
+      : withFileContext(treeMapFileName, () =>
+          decodeTreeMap(
+            new Uint8Array(readFileSync(join(directory, treeMapFileName))),
+            codecOptionsFor(treeMapFileName),
+          ),
+        )
 
   const maps: LoadedMap[] = []
   const skippedFileNames: string[] = []
-  for (const fileName of entryNames.filter(name => name.toLowerCase().endsWith('.lmu')).sort()) {
+  for (const fileName of entryNames.filter((name) => name.toLowerCase().endsWith('.lmu')).sort()) {
     const mapIdText = basename(fileName).match(/^map(\d+)\.lmu$/i)?.[1]
     if (mapIdText === undefined) {
       skippedFileNames.push(fileName)
@@ -101,7 +115,12 @@ export function loadGame(directory: string, inputs: ResolveInputs = {}): LoadedG
     maps.push({
       fileName,
       mapId: Number.parseInt(mapIdText, 10),
-      mapUnit: withFileContext(fileName, () => decodeMapUnit(new Uint8Array(readFileSync(join(directory, fileName))), codecOptionsFor(fileName))),
+      mapUnit: withFileContext(fileName, () =>
+        decodeMapUnit(
+          new Uint8Array(readFileSync(join(directory, fileName))),
+          codecOptionsFor(fileName),
+        ),
+      ),
     })
   }
 
